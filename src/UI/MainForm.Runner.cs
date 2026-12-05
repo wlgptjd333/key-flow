@@ -94,7 +94,7 @@ namespace KeyFlow
 
             playing = true; userStopped = false; finishedOk = false; stopEvt.Reset();
             playingMacro = Cur; playInfinite = Cur.Infinite; playCount = Math.Max(1, Cur.Count);
-            playRep = 1; playLine = -1; playDesc = o.Describe(); threadStatus = null;
+            playRep = 1; playLine = -1; playClock = Stopwatch.StartNew(); playDesc = o.Describe(); threadStatus = null;
             runImgDir = ImgDir; runImageTol = store.ImageTol;
             bool inf = playInfinite; int cnt = playCount;
             playThread = new Thread(() => RunThread(prog, o, countdown, fgTarget, inf, cnt));

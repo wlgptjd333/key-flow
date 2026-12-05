@@ -54,9 +54,11 @@ namespace KeyFlow
             g.DrawImage(Shot, 0, 0);
             using (var dim = new SolidBrush(Color.FromArgb(130, 0, 0, 0)))
             {
-                var region = new Region(new Rectangle(0, 0, Width, Height));
-                if (Sel.Width > 0) region.Exclude(Sel);
-                g.FillRegion(dim, region);
+                using (var region = new Region(new Rectangle(0, 0, Width, Height)))
+                {
+                    if (Sel.Width > 0) region.Exclude(Sel);
+                    g.FillRegion(dim, region);
+                }
             }
             if (Sel.Width > 0)
             {

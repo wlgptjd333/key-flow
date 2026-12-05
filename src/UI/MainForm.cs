@@ -68,6 +68,7 @@ namespace KeyFlow
         Thread playThread; readonly ManualResetEvent stopEvt = new ManualResetEvent(false);
         Macro playingMacro; bool playInfinite; int playCount; string playDesc = "";
         Macro pendingStart;
+        Stopwatch playClock;   // 실행 시작부터 지난 시간 (상태 표시줄)
         IntPtr lastOtherFg = IntPtr.Zero;   // 이 프로그램 말고 마지막으로 쓰던 창
         static readonly uint SelfPid = (uint)Process.GetCurrentProcess().Id;
         readonly Random rnd = new Random();

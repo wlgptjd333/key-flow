@@ -161,10 +161,20 @@ namespace KeyFlow
 
             Directory.CreateDirectory(ImgDir);
             int n = 1; while (File.Exists(Path.Combine(ImgDir, "이미지" + n + ".png"))) n++;
-            string name = Prompt("이미지 저장", "이름 (띄어쓰기 없이)", "이미지" + n);
-            if (name == null) { crop.Dispose(); return; }
-            name = Regex.Replace(name, @"[\s\\/:*?""<>|#]", "_");
-            if (!name.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) name += ".png";
+            string name = "이미지" + n;
+            while (true)
+            {
+                name = Prompt("이미지 저장", "이름 (띄어쓰기 없이)", Path.GetFileNameWithoutExtension(name));
+                if (name == null) { crop.Dispose(); return; }
+                name = Regex.Replace(name, @"[\s\\/:*?""<>|#]", "_");
+                if (!name.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) name += ".png";
+                if (!File.Exists(Path.Combine(ImgDir, name))) break;
+                // 같은 이름의 이미지를 다른 매크로가 쓰고 있을 수 있으니 덮어쓰기 전에 물어봄
+                var ans = MessageBox.Show(this, "'" + name + "' 이미지가 이미 있어요.\n\n덮어쓰면 이 이미지를 쓰는 다른 매크로도 새 이미지로 찾게 돼요. 덮어쓸까요?\n(아니요 = 다른 이름 쓰기)",
+                    "이미지 저장", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                if (ans == DialogResult.Yes) break;
+                if (ans == DialogResult.Cancel) { crop.Dispose(); return; }
+            }
             crop.Save(Path.Combine(ImgDir, name), ImageFormat.Png);
             crop.Dispose();
             parseDirty = true;
@@ -177,6 +187,12 @@ namespace KeyFlow
             m.Items.Add("보일 때까지 기다리기만", null, (s, e) => InsertLine("wait image " + name));
             m.Show(Cursor.Position);
             Flash("✓ " + name + " 저장 — 어떻게 쓸지 고르세요", OkText, 4000);
+        }
+
+        static string FormatElapsed(TimeSpan t)
+        {
+            return t.TotalHours >= 1 ? ((int)t.TotalHours) + ":" + t.Minutes.ToString("00") + ":" + t.Seconds.ToString("00")
+                                     : t.Minutes + ":" + t.Seconds.ToString("00");
         }
 
         static string Hex(int rgb) { return (rgb & 0xFFFFFF).ToString("X6"); }
@@ -221,7 +237,8 @@ namespace KeyFlow
                 else
                 {
                     string rep = playInfinite ? playRep + "번째 (무한 반복)" : playRep + " / " + playCount + "번";
-                    SetStatus("▶ '" + playingMacro.Name + "' 실행 중 · " + rep + " · " + (playLine + 1) + "번째 줄 · " + playDesc + " · " + store.HotPlay + " 로 정지", OkText);
+                    string elapsed = playClock == null ? "" : " · " + FormatElapsed(playClock.Elapsed);
+                    SetStatus("▶ '" + playingMacro.Name + "' 실행 중" + elapsed + " · " + rep + " · " + (playLine + 1) + "번째 줄 · " + playDesc + " · " + store.HotPlay + " 로 정지", OkText);
                 }
             }
             else if (recording)
