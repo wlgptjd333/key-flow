@@ -260,8 +260,9 @@ namespace KeyFlow
             tbCount.TextChanged += (s, e) =>
             {
                 if (loading) return;
-                int v; Cur.Count = int.TryParse(tbCount.Text, out v) ? v : 1; MarkDirty();
+                int v; Cur.Count = int.TryParse(tbCount.Text, out v) && v > 0 ? v : 1; MarkDirty();
             };
+            tbCount.Leave += (s, e) => { if (tbCount.Text != Cur.Count.ToString()) { loading = true; tbCount.Text = Cur.Count.ToString(); loading = false; } };
             tbCount.Enter += (s, e) => { if (Cur.Infinite) { Cur.Infinite = false; UpdateButtons(); MarkDirty(); } };
             bar.Controls.Add(btnInf); bar.Controls.Add(countBox);
             bar.Controls.Add(Lbl("번", Muted, fUi, 658, 40));
@@ -486,6 +487,16 @@ namespace KeyFlow
             kbHook = Native.SetWindowsHookEx(13, kbProc, Native.GetModuleHandle(null), 0);
             if (kbHook == IntPtr.Zero) Flash("단축키 연결에 실패했어요. 프로그램을 다시 켜 주세요.", RedText, 10000);
             CheckScript();
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            if (loadWarning != null)
+            {
+                string w = loadWarning; loadWarning = null;
+                MessageBox.Show(this, w, "KeyFlow", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)

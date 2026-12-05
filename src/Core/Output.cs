@@ -108,7 +108,6 @@ namespace KeyFlow
             {
                 if (ch == '\n') { Native.SendKeyRaw(0x0D, false); Native.SendKeyRaw(0x0D, true); }
                 else { Native.SendUnicode(ch, false); Native.SendUnicode(ch, true); }
-                Thread.Sleep(8);
             }
         }
 

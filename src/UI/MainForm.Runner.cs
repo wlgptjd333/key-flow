@@ -93,7 +93,7 @@ namespace KeyFlow
             }
 
             playing = true; userStopped = false; finishedOk = false; stopEvt.Reset();
-            playingMacro = Cur; playInfinite = Cur.Infinite || Cur.Count <= 0; playCount = Math.Max(1, Cur.Count);
+            playingMacro = Cur; playInfinite = Cur.Infinite; playCount = Math.Max(1, Cur.Count);
             playRep = 1; playLine = -1; playDesc = o.Describe(); threadStatus = null;
             runImgDir = ImgDir; runImageTol = store.ImageTol;
             bool inf = playInfinite; int cnt = playCount;
@@ -140,7 +140,13 @@ namespace KeyFlow
                 }
                 finishedOk = true;
             }
-            catch (Exception ex) { threadStatus = null; errorFromThread = ex.Message; }
+            catch (Exception ex)
+            {
+                threadStatus = null;
+                int line = playLine;
+                errorLineFromThread = line;
+                errorFromThread = (line >= 0 ? (line + 1) + "번째 줄: " : "") + ex.Message;
+            }
             finally
             {
                 foreach (var k in heldK.ToList()) { try { o.Key(k, true); } catch { } }
@@ -153,6 +159,7 @@ namespace KeyFlow
         }
 
         volatile string errorFromThread;
+        volatile int errorLineFromThread = -1;
 
         static bool IsInputOp(string op)
         {
@@ -222,7 +229,24 @@ namespace KeyFlow
                     case "mdown": o.Btn(c.Btn, false, c.HasPos, c.A, c.B); heldB.Add(c.Btn); break;
                     case "mup": o.Btn(c.Btn, true, c.HasPos, c.A, c.B); heldB.Remove(c.Btn); break;
                     case "move": o.Move(c.A, c.B); break;
-                    case "type": o.Type(c.Text); break;
+                    case "type":
+                        {
+                            // 한 글자씩 보내면서 매번 정지/일시정지를 확인 (긴 글자가 다른 창으로 새지 않게)
+                            string t = c.Text;
+                            for (int i = 0; i < t.Length; i++)
+                            {
+                                int len = (char.IsHighSurrogate(t[i]) && i + 1 < t.Length && char.IsLowSurrogate(t[i + 1])) ? 2 : 1;
+                                if (i > 0)
+                                {
+                                    if (Sleep(8)) return R_STOP;
+                                    int g = WaitUntilAllowed(o, heldK, heldB);
+                                    if (g != R_OK) return g;
+                                }
+                                o.Type(t.Substring(i, len));
+                                i += len - 1;
+                            }
+                            break;
+                        }
                     case "scroll": o.Scroll(c.Count, c.HasPos, c.A, c.B); break;
                     case "break": return R_BREAK;
                     case "stop": return R_END;
@@ -298,7 +322,9 @@ namespace KeyFlow
         bool FindImage(Cmd c, IOut o, out int x, out int y)
         {
             x = y = 0;
-            var tpl = Vision.Load(Path.Combine(runImgDir, c.Name));
+            string path = Path.Combine(runImgDir, c.Name);
+            if (!File.Exists(path)) throw new FileNotFoundException("이미지 파일이 없어요: " + c.Name + " (이미지 폴더에서 지워졌거나 이름이 바뀌었어요)");
+            var tpl = Vision.Load(path);
             var hay = CaptureFor(o, c);
             return hay != null && Vision.Find(hay, tpl, runImageTol, out x, out y);
         }
@@ -314,8 +340,10 @@ namespace KeyFlow
             Pix p = o.Window != IntPtr.Zero ? Vision.CaptureWindow(o.Window) : null;
             if (p != null && c.A >= p.OX && c.B >= p.OY && c.A < p.OX + p.W && c.B < p.OY + p.H)
                 px = p.D[(c.B - p.OY) * p.W + (c.A - p.OX)];
-            else
+            else if (SystemInformation.VirtualScreen.Contains(c.A, c.B))
                 px = Vision.CaptureScreen(new Rectangle(c.A, c.B, 1, 1)).D[0];
+            else
+                return false;   // 화면 밖 좌표 (모니터 구성이 바뀜 등): 색이 안 맞는 걸로 봄
             return Vision.Near(px, c.Rgb, c.Tol);
         }
 
@@ -324,13 +352,19 @@ namespace KeyFlow
             UpdateButtons();
             gutter.PlayLine = -1; gutter.Invalidate();
             string ex = errorFromThread; errorFromThread = null;
-            if (ex != null) Flash("⚠ 실행 중 오류: " + ex, RedText, 6000);
+            int exLine = errorLineFromThread; errorLineFromThread = -1;
+            if (ex != null)
+            {
+                if (playingMacro == Cur) GoToLine(exLine);
+                Flash("⚠ 실행 중 오류: " + ex, RedText, 8000);
+            }
             else if (userStopped) Flash("■ 멈췄어요", Muted, 2500);
             else if (finishedOk) Flash("✓ 끝났어요", OkText, 3000);
             else Flash("멈췄어요", Muted, 2500);
             if (pendingStart != null)
             {
                 var m = pendingStart; pendingStart = null;
+                if (!store.Macros.Contains(m)) return;   // 그 사이 지운 매크로
                 SelectMacro(m);
                 StartPlay(false);
             }

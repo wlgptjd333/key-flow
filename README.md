@@ -39,6 +39,7 @@
 > 전역 키보드 훅을 사용하기 때문에 일부 백신이 오탐할 수 있습니다. 소스를 직접 [빌드](#직접-빌드)해서 써도 됩니다.
 
 매크로와 설정은 실행 파일 옆의 `KeyFlow.json` 에, 캡처한 이미지는 `images` 폴더에 저장됩니다.
+저장 도중 프로그램이 꺼져도 파일이 깨지지 않도록 임시 파일에 먼저 쓴 뒤 바꿔치기하고, 파일이 깨져 있으면 `KeyFlow.json.broken-날짜` 로 백업한 뒤 알려 줍니다.
 
 ## 빠르게 써 보기
 
@@ -127,7 +128,8 @@ src/
 │  ├─ Vision.cs              화면/창 캡처와 템플릿 이미지 매칭
 │  ├─ Keys.cs                키 이름 ↔ 가상 키 코드, 단축키 조합
 │  ├─ Native.cs              Win32 P/Invoke
-│  └─ Models.cs              저장 데이터 (JSON)
+│  ├─ Models.cs              저장 데이터 (JSON)
+│  └─ StoreFile.cs           저장 파일 읽기/쓰기 (임시 파일 → 바꿔치기, 깨진 파일 감지)
 ├─ UI/
 │  ├─ MainForm*.cs           partial class 로 역할별 분리
 │  │                         (Storage · Settings · Targets · Editor · Input(훅·녹화) · Runner(실행))

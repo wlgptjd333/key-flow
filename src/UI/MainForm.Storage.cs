@@ -33,33 +33,38 @@ namespace KeyFlow
             return m;
         }
 
+        string loadWarning;   // 저장 파일이 깨져 있었을 때 시작하면서 보여 줄 안내
+
         void LoadStore()
         {
             string exeDir = AppDomain.CurrentDomain.BaseDirectory;
             string appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "KeyFlow");
             var candidates = new[] { Path.Combine(exeDir, "KeyFlow.json"), Path.Combine(appData, "KeyFlow.json") };
-            store = null;
+            store = null; storePath = null;
+            string brokenPath = null;
             foreach (var p in candidates)
             {
-                try
-                {
-                    if (File.Exists(p))
-                    {
-                        store = new JavaScriptSerializer().Deserialize<Store>(File.ReadAllText(p, Encoding.UTF8));
-                        storePath = p;
-                        break;
-                    }
-                }
-                catch { }
+                string err;
+                var s = StoreFile.Read(p, out err);
+                if (s != null) { store = s; storePath = p; break; }
+                if (err == null || brokenPath != null) continue;   // 파일 없음
+                // 깨진 파일: 빈 설정으로 덮어쓰기 전에 백업해 두고 알려 줌
+                brokenPath = p;
+                string bak = StoreFile.Backup(p);
+                loadWarning = "저장 파일(KeyFlow.json)을 읽을 수 없어서 새로 시작했어요.\n\n" +
+                    (bak != null ? "원래 파일은 아래에 백업해 뒀어요:\n" + bak : "원래 파일을 백업하지 못했어요:\n" + p) +
+                    "\n\n이유: " + err;
             }
-            if (store == null) { store = new Store(); storePath = candidates[0]; }
+            if (store == null) { store = new Store(); storePath = brokenPath ?? candidates[0]; }
             if (store.Macros == null) store.Macros = new List<Macro>();
+            store.Macros.RemoveAll(m => m == null);
             if (store.Macros.Count == 0) store.Macros.Add(DefaultMacro());
             foreach (var m in store.Macros)
             {
                 if (m.Script == null) m.Script = "";
                 if (m.Name == null) m.Name = "매크로";
                 if (m.Hotkey == null) m.Hotkey = "";
+                if (m.Count <= 0) { m.Count = 1; m.Infinite = true; }   // 예전 버전은 횟수 0 = 무한이었음
             }
             if (store.Target == null) store.Target = "";
             if (store.TargetTitle == null) store.TargetTitle = "";
@@ -73,15 +78,15 @@ namespace KeyFlow
         void SaveStore()
         {
             dirty = false;
-            string json = new JavaScriptSerializer().Serialize(store);
-            try { File.WriteAllText(storePath, json, new UTF8Encoding(false)); return; }
+            string json = StoreFile.Serialize(store);
+            try { StoreFile.Write(storePath, json); return; }
             catch { }
             try
             {
                 string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "KeyFlow");
                 Directory.CreateDirectory(dir);
                 storePath = Path.Combine(dir, "KeyFlow.json");
-                File.WriteAllText(storePath, json, new UTF8Encoding(false));
+                StoreFile.Write(storePath, json);
             }
             catch { }
         }

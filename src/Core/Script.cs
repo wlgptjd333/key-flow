@@ -248,6 +248,7 @@ namespace KeyFlow
                         }
                     case "wait":
                         {
+                            if (tok.Length == 2 && IsImageWord(tok[1])) return Fail("이미지 이름을 써요 (예: wait image 버튼.png)", i, out err, out errLine);
                             if (tok.Length >= 3 && IsImageWord(tok[1]))
                             {
                                 c.Op = "waitimg"; c.Name = ImgName(tok[2]);
@@ -261,9 +262,11 @@ namespace KeyFlow
                                 if (tok.Length < 5 || !TryCoord(tok[2], out c.A) || !TryCoord(tok[3], out c.B) || !TryHex(tok[4], out c.Rgb))
                                     return Fail("wait color x y 색코드 (예: wait color 800 450 FF8800)", i, out err, out errLine);
                                 if (tok.Length >= 6 && !TryNum(tok[5], out c.Timeout)) return Fail("최대 기다릴 시간(ms)은 숫자로 써요", i, out err, out errLine);
+                                if (tok.Length > 6) return Fail("이해할 수 없는 부분이에요: " + tok[6], i, out err, out errLine);
                                 break;
                             }
                             if (tok.Length < 2 || !TryNum(tok[1], out c.A)) return Fail("wait 뒤에 시간(ms)을 써요 (예: wait 100)", i, out err, out errLine);
+                            if (tok.Length > 3) return Fail("랜덤 대기는 wait 최소 최대 (예: wait 100 300)", i, out err, out errLine);
                             c.B = c.A;
                             if (tok.Length >= 3)
                             {
@@ -280,6 +283,7 @@ namespace KeyFlow
                             c.Btn = op == "rclick" ? "right" : "left";
                             int k = 1;
                             if (tok.Length > k && BtnWord(tok[k]) != null) { c.Btn = BtnWord(tok[k]); k++; }
+                            if (op != "mdown" && op != "mup" && tok.Length == k + 1 && IsImageWord(tok[k])) return Fail("이미지 이름을 써요 (예: click image 버튼.png)", i, out err, out errLine);
                             if (op != "mdown" && op != "mup" && tok.Length > k + 1 && IsImageWord(tok[k]))
                             {
                                 if (op == "rclick") c.Btn = "right";
@@ -341,6 +345,7 @@ namespace KeyFlow
                         {
                             c.Count = 0;
                             if (tok.Length >= 2 && !TryNum(tok[1], out c.Count)) return Fail("반복 횟수는 숫자로 써요 (0 = 무한)", i, out err, out errLine);
+                            if (tok.Length > 2) return Fail("loop 뒤에는 횟수 하나만 써요 (예: loop 5 {)", i, out err, out errLine);
                             if (!opens) return Fail("loop 줄 끝에 '{' 를 붙여요 (예: loop 5 {)", i, out err, out errLine);
                             c.Body = new List<Cmd>();
                             cur.Add(c);
@@ -364,7 +369,9 @@ namespace KeyFlow
                                 if (tok.Length < k + 4 || !TryCoord(tok[k + 1], out c.A) || !TryCoord(tok[k + 2], out c.B) || !TryHex(tok[k + 3], out c.Rgb))
                                     return Fail("if color x y 색코드 { (예: if color 800 450 FF8800 {)", i, out err, out errLine);
                                 if (tok.Length > k + 4 && !TryNum(tok[k + 4], out c.Tol)) return Fail("색 허용 오차는 숫자로 써요", i, out err, out errLine);
+                                if (tok.Length > k + 5) return Fail("이해할 수 없는 부분이에요: " + tok[k + 5], i, out err, out errLine);
                             }
+                            else if (tok.Length == k + 1 && IsImageWord(tok[k])) return Fail("이미지 이름을 써요 (예: if image 버튼.png {)", i, out err, out errLine);
                             else return Fail("if 뒤에는 image 나 color 가 와요 (예: if image 버튼.png {)", i, out err, out errLine);
                             if (!opens) return Fail("if 줄 끝에 '{' 를 붙여요", i, out err, out errLine);
                             c.Body = new List<Cmd>();

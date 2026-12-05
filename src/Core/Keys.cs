@@ -61,13 +61,29 @@ namespace KeyFlow
             vk = 0; return false;
         }
 
+        /// "Ctrl+C" 를 "Ctrl", "C" 로 나눔. "Num+" 키는 '+' 가 이름에 들어 있어서 한 덩어리로 둠 (예: Ctrl+Num+)
+        public static List<string> SplitCombo(string s)
+        {
+            var parts = new List<string>();
+            foreach (var p in s.Split('+'))
+            {
+                if (p.Trim().Length == 0 && parts.Count > 0 && parts[parts.Count - 1].Trim().Equals("Num", StringComparison.OrdinalIgnoreCase))
+                {
+                    parts[parts.Count - 1] += "+";
+                    continue;
+                }
+                parts.Add(p);
+            }
+            return parts;
+        }
+
         /// "E" 또는 "Ctrl+C" 같은 조합
         public static int[] ParseCombo(string s)
         {
             int vk;
             if (TryParse(s, out vk)) return new[] { vk };
-            var parts = s.Split('+');
-            if (parts.Length < 2) return null;
+            var parts = SplitCombo(s);
+            if (parts.Count < 2) return null;
             var list = new List<int>();
             foreach (var p in parts)
             {
@@ -110,7 +126,7 @@ namespace KeyFlow
         {
             if (string.IsNullOrEmpty(s)) return null;
             var h = new Hotkey();
-            foreach (var part in s.Split('+'))
+            foreach (var part in KeyNames.SplitCombo(s))
             {
                 var p = part.Trim();
                 if (p.Length == 0) continue;

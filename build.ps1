@@ -24,7 +24,7 @@ if ($Test) {
     $core = Get-ChildItem -Path (Join-Path $root "src\Core") -Filter *.cs | ForEach-Object { $_.FullName }
     $testOut = Join-Path $root "dist\test"
     New-Item -ItemType Directory -Force $testOut | Out-Null
-    & $csc /nologo /codepage:65001 /target:exe "/out:$testOut\KeyFlow.Tests.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll @core (Join-Path $root "tests\Tests.cs")
+    & $csc /nologo /codepage:65001 /target:exe "/out:$testOut\KeyFlow.Tests.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll "/r:$fw\System.Web.Extensions.dll" @core (Join-Path $root "tests\Tests.cs")
     if ($LASTEXITCODE -ne 0) { throw "테스트 빌드 실패" }
     Push-Location $testOut
     try {

@@ -94,9 +94,9 @@ namespace KeyFlow
                 if (!m.Success) continue;
                 string op = ScriptParser.Canon(m.Groups[2].Value);
                 if (op != "press" && op != "down" && op != "up") continue;
-                var parts = m.Groups[4].Value.Split('+');
+                var parts = KeyNames.SplitCombo(m.Groups[4].Value);
                 bool changed = false;
-                for (int k = 0; k < parts.Length; k++)
+                for (int k = 0; k < parts.Count; k++)
                 {
                     int vk;
                     if (KeyNames.TryParse(parts[k], out vk) && SameKey(vk, fromVk)) { parts[k] = toName; changed = true; }
