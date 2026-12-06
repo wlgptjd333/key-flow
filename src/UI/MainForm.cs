@@ -220,6 +220,12 @@ namespace KeyFlow
                 store.Selected = cbMacros.SelectedIndex;
                 LoadMacroToUi(); MarkDirty();
             };
+            cbMacros.KeyDown += (s, e) =>
+            {
+                if (cbMacros.DroppedDown) return;
+                if (MacroListKey(e.KeyData, false)) { e.Handled = true; e.SuppressKeyPress = true; }
+            };
+            cbMacros.ContextMenuStrip = MacroListMenu(false);
             header.Controls.Add(cbMacros);
             var bNew = Btn("+ 새로", Chip, TextC, 62, 28, fUi); bNew.Location = new Point(S(414), S(14));
             bNew.Click += (s, e) => NewMacro();
@@ -228,7 +234,7 @@ namespace KeyFlow
             var bDup = Btn("복제", Chip, TextC, 50, 28, fUi); bDup.Location = new Point(S(534), S(14));
             bDup.Click += (s, e) => DuplicateMacro();
             var bDel = Btn("삭제", Chip, TextC, 50, 28, fUi); bDel.Location = new Point(S(588), S(14));
-            bDel.Click += (s, e) => DeleteMacro();
+            bDel.Click += (s, e) => ShowMacroPicker(false);
             btnMacroHot = Btn("", Chip, TextC, 150, 28, fUi); btnMacroHot.Location = new Point(S(646), S(14));
             tip.SetToolTip(btnMacroHot, "이 매크로만 바로 켜고 끄는 단축키예요. 매크로마다 다르게 정할 수 있어요.");
             btnMacroHot.Click += (s, e) => SetMacroHotkey();

@@ -154,17 +154,6 @@ namespace KeyFlow
             RefreshMacroCombo(); LoadMacroToUi(); MarkDirty();
         }
 
-        void DeleteMacro()
-        {
-            if (playing && playingMacro == Cur) { Flash("실행 중인 매크로는 지울 수 없어요", WarnText, 3000); return; }
-            if (MessageBox.Show(this, "'" + Cur.Name + "' 매크로를 지울까요?", "삭제", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            store.Macros.RemoveAt(store.Selected);
-            ApplyHotkeys();
-            if (store.Macros.Count == 0) store.Macros.Add(DefaultMacro());
-            store.Selected = Math.Max(0, Math.Min(store.Selected, store.Macros.Count - 1));
-            RefreshMacroCombo(); LoadMacroToUi(); MarkDirty();
-        }
-
         void SetMacroHotkey()
         {
             var target = Cur;
