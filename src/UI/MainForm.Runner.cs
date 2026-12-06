@@ -292,7 +292,7 @@ namespace KeyFlow
                             if (FindImage(c, o, out x, out y))
                             {
                                 o.Btn(c.Btn, false, true, x, y); heldB.Add(c.Btn);
-                                if (Sleep(40)) return R_STOP;
+                                if (Sleep(60)) return R_STOP;
                                 o.Btn(c.Btn, true, true, x, y); heldB.Remove(c.Btn);
                             }
                             break;
