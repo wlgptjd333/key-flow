@@ -88,6 +88,7 @@ namespace KeyFlow
         /// 게임은 보통 매 프레임(약 16ms) 입력을 읽어서, 이동과 클릭이 한 프레임 안에 몰리면
         /// 클릭이 예전 위치에서 일어난 걸로 처리되거나 무시됨. 그래서 사이사이 한 프레임 이상 쉼.
         const int FrameMs = 20;
+        const int HoverMs = 70;
 
         public void Move(int x, int y)
         {
@@ -99,7 +100,9 @@ namespace KeyFlow
             Native.SendMouse(0x0001, -1, 0);
             Native.SetCursorPos(x, y);                            // 마우스 가속 때문에 1px 어긋날 수 있어 정확히 맞춤
             Native.SendMouseAbsolute(x, y);
-            Thread.Sleep(FrameMs);
+            // Roblox 버튼은 커서가 올라간(hover) 걸 먼저 알아야 클릭을 받음. 팝업처럼 막 나타난 버튼은
+            // 그걸 알아채는 데 몇 프레임 걸려서, 클릭 전에 넉넉히 머무름 (30fps 에서도 2프레임 이상)
+            Thread.Sleep(HoverMs);
         }
 
         public void Btn(string b, bool up, bool hasPos, int x, int y)

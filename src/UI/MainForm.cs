@@ -220,11 +220,13 @@ namespace KeyFlow
                 store.Selected = cbMacros.SelectedIndex;
                 LoadMacroToUi(); MarkDirty();
             };
+            cbMacros.KeyDown += (s, e) => { if (e.KeyCode == Keys.Delete) { e.Handled = true; DeleteMacro(); } };
             header.Controls.Add(cbMacros);
             var bNew = Btn("+ 새로", Chip, TextC, 62, 28, fUi); bNew.Location = new Point(S(414), S(14));
             bNew.Click += (s, e) => NewMacro();
-            var bRen = Btn("이름", Chip, TextC, 50, 28, fUi); bRen.Location = new Point(S(480), S(14));
-            bRen.Click += (s, e) => RenameMacro();
+            var bRen = Btn("관리", Chip, TextC, 50, 28, fUi); bRen.Location = new Point(S(480), S(14));
+            bRen.Click += (s, e) => ManageMacros();
+            tip.SetToolTip(bRen, "매크로 여러 개를 한 번에 지우거나, 순서·이름을 바꿔요");
             var bDup = Btn("복제", Chip, TextC, 50, 28, fUi); bDup.Location = new Point(S(534), S(14));
             bDup.Click += (s, e) => DuplicateMacro();
             var bDel = Btn("삭제", Chip, TextC, 50, 28, fUi); bDel.Location = new Point(S(588), S(14));
