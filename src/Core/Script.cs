@@ -300,7 +300,7 @@ namespace KeyFlow
                                 nums.Add(n);
                             }
                             if (op == "rclick") c.Op = "click";
-                            c.C = 30;
+                            c.C = 60;   // 기본 클릭 누름 시간: 게임이 프레임 사이에 놓치지 않게 여유 있게
                             if (nums.Count == 1)
                             {
                                 if (c.Op != "click") return Fail("위치는 x y 두 숫자로 써요", i, out err, out errLine);

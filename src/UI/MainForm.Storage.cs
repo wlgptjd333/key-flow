@@ -165,6 +165,141 @@ namespace KeyFlow
             RefreshMacroCombo(); LoadMacroToUi(); MarkDirty();
         }
 
+        /// 매크로 관리 창: 여러 개 골라서 지우기(Delete → Enter), 되돌리기, 순서·이름 바꾸기
+        void ManageMacros()
+        {
+            SaveEditorToCur();
+            Macro keep = Cur;
+            bool changed = false;
+            var undo = new Stack<List<KeyValuePair<int, Macro>>>();
+
+            var f = DarkDialog("매크로 관리", 520, 440);
+            f.Controls.Add(Lbl("Ctrl/Shift+클릭으로 여러 개 · Delete 지우기 · Ctrl+Z 되돌리기", Muted, fSmall, 16, 10));
+            var lb = new ListBox();
+            lb.SelectionMode = SelectionMode.MultiExtended; lb.BorderStyle = BorderStyle.None; lb.IntegralHeight = false;
+            lb.BackColor = InputC; lb.ForeColor = TextC; lb.Font = fUi;
+            lb.Location = new Point(S(16), S(34)); lb.Size = new Size(S(340), S(390));
+            f.Controls.Add(lb);
+
+            Func<List<Macro>> selected = () =>
+            {
+                var list = new List<Macro>();
+                foreach (int i in lb.SelectedIndices) if (i >= 0 && i < store.Macros.Count) list.Add(store.Macros[i]);
+                return list;
+            };
+            Action<IEnumerable<Macro>> refill = sel =>
+            {
+                var want = new HashSet<Macro>(sel);
+                lb.BeginUpdate();
+                lb.Items.Clear();
+                foreach (var m in store.Macros)
+                    lb.Items.Add((playing && m == playingMacro ? "▶ " : "") + m.Name + (string.IsNullOrEmpty(m.Hotkey) ? "" : "   [" + m.Hotkey + "]"));
+                for (int i = 0; i < store.Macros.Count; i++) if (want.Contains(store.Macros[i])) lb.SetSelected(i, true);
+                lb.EndUpdate();
+            };
+
+            Action del = () =>
+            {
+                var sel = selected();
+                if (sel.Count == 0) return;
+                if (playing && sel.Contains(playingMacro))
+                {
+                    MessageBox.Show(f, "실행 중인 매크로('" + playingMacro.Name + "')는 지울 수 없어요. 먼저 멈추세요.", "삭제", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+                string q = sel.Count == 1 ? "'" + sel[0].Name + "' 매크로를 지울까요?" : sel.Count + "개 매크로를 지울까요?";
+                if (MessageBox.Show(f, q + "\n(이 창에서 Ctrl+Z 로 되돌릴 수 있어요)", "삭제", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                var batch = new List<KeyValuePair<int, Macro>>();
+                foreach (var m in sel) batch.Add(new KeyValuePair<int, Macro>(store.Macros.IndexOf(m), m));
+                batch.Sort((a, b) => a.Key.CompareTo(b.Key));
+                for (int i = batch.Count - 1; i >= 0; i--) store.Macros.RemoveAt(batch[i].Key);
+                undo.Push(batch); changed = true;
+                int next = Math.Min(batch[0].Key, store.Macros.Count - 1);
+                refill(next >= 0 ? new[] { store.Macros[next] } : new Macro[0]);
+            };
+            Action restore = () =>
+            {
+                if (undo.Count == 0) return;
+                var batch = undo.Pop();
+                foreach (var kv in batch) store.Macros.Insert(Math.Min(kv.Key, store.Macros.Count), kv.Value);
+                changed = true;
+                refill(batch.Select(kv => kv.Value));
+            };
+            Action<int> move = dir =>
+            {
+                var sel = selected();
+                if (sel.Count == 0) return;
+                var set = new HashSet<Macro>(sel);
+                var L = store.Macros;
+                if (dir < 0)
+                {
+                    for (int i = 1; i < L.Count; i++)
+                        if (set.Contains(L[i]) && !set.Contains(L[i - 1])) { var t = L[i - 1]; L[i - 1] = L[i]; L[i] = t; }
+                }
+                else
+                {
+                    for (int i = L.Count - 2; i >= 0; i--)
+                        if (set.Contains(L[i]) && !set.Contains(L[i + 1])) { var t = L[i + 1]; L[i + 1] = L[i]; L[i] = t; }
+                }
+                changed = true;
+                refill(sel);
+            };
+            Action rename = () =>
+            {
+                var sel = selected();
+                if (sel.Count != 1) return;
+                string name = Prompt("이름 바꾸기", "새 이름", sel[0].Name);
+                if (name == null) return;
+                sel[0].Name = name; changed = true;
+                refill(sel);
+            };
+            Action open = () =>
+            {
+                var sel = selected();
+                if (sel.Count > 0) keep = sel[0];
+                f.Close();
+            };
+
+            int bx = 368, bw = 136;
+            var bUp = Btn("▲  위로", Chip, TextC, bw, 32, fUi); bUp.Location = new Point(S(bx), S(34)); bUp.Click += (s, e) => move(-1);
+            var bDown = Btn("▼  아래로", Chip, TextC, bw, 32, fUi); bDown.Location = new Point(S(bx), S(72)); bDown.Click += (s, e) => move(1);
+            var bName = Btn("이름 바꾸기  F2", Chip, TextC, bw, 32, fUi); bName.Location = new Point(S(bx), S(120)); bName.Click += (s, e) => rename();
+            var bRemove = Btn("지우기  Delete", RedC, Color.White, bw, 32, fUi); bRemove.Location = new Point(S(bx), S(168)); bRemove.Click += (s, e) => del();
+            var bUndo = Btn("되돌리기  Ctrl+Z", Chip, TextC, bw, 32, fUi); bUndo.Location = new Point(S(bx), S(206)); bUndo.Click += (s, e) => restore();
+            var bOpen = Btn("열기  Enter", Accent, Color.White, bw, 32, fUi); bOpen.Location = new Point(S(bx), S(346)); bOpen.Click += (s, e) => open();
+            var bClose = Btn("닫기", Chip, TextC, bw, 32, fUi); bClose.Location = new Point(S(bx), S(392)); bClose.DialogResult = DialogResult.Cancel;
+            f.Controls.AddRange(new Control[] { bUp, bDown, bName, bRemove, bUndo, bOpen, bClose });
+            f.CancelButton = bClose;
+
+            lb.KeyDown += (s, e) =>
+            {
+                bool handled = true;
+                if (e.KeyCode == Keys.Delete) del();
+                else if (e.KeyCode == Keys.Z && e.Control) restore();
+                else if (e.KeyCode == Keys.A && e.Control) { lb.BeginUpdate(); for (int i = 0; i < lb.Items.Count; i++) lb.SetSelected(i, true); lb.EndUpdate(); }
+                else if (e.KeyCode == Keys.F2) rename();
+                else if (e.KeyCode == Keys.Enter) open();
+                else if (e.Control && e.KeyCode == Keys.Up) move(-1);
+                else if (e.Control && e.KeyCode == Keys.Down) move(1);
+                else handled = false;
+                if (handled) { e.Handled = true; e.SuppressKeyPress = true; }
+            };
+            lb.DoubleClick += (s, e) => open();
+
+            refill(new[] { keep });
+            f.Shown += (s, e) => lb.Focus();
+            f.ShowDialog(this);
+            f.Dispose();
+
+            if (store.Macros.Count == 0) { store.Macros.Add(DefaultMacro()); changed = true; }
+            if (!changed && keep == Cur) return;
+            ApplyHotkeys();
+            int idx = store.Macros.IndexOf(keep);
+            store.Selected = idx >= 0 ? idx : 0;
+            RefreshMacroCombo(); LoadMacroToUi(); MarkDirty();
+            if (undo.Count > 0) Flash("✓ 매크로 " + undo.Sum(b => b.Count) + "개를 지웠어요", OkText, 3000);
+        }
+
         void SetMacroHotkey()
         {
             var target = Cur;
