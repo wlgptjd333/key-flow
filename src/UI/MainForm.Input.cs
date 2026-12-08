@@ -18,10 +18,14 @@ namespace KeyFlow
     partial class MainForm
     {
         // ─────────────────────── 키보드/마우스 훅 ───────────────────────
-        void BeginCapture(bool combo, string hint, Action<int, bool, bool, bool> cb)
+        /// allowLoneModifier: Ctrl / Shift / Alt 만 눌렀다 떼도 그 키 하나로 받음 ('+ 키 누르기' 용. 단축키 칸은 조합만 받음)
+        void BeginCapture(bool combo, string hint, Action<int, bool, bool, bool> cb, bool allowLoneModifier = false)
         {
-            posMode = null; captureCombo = combo; captureHint = hint; captureCb = cb; Tick();
+            posMode = null; captureCombo = combo; captureHint = hint; captureCb = cb;
+            captureAllowLone = allowLoneModifier; captureLoneMod = -1; Tick();
         }
+
+        bool captureAllowLone; int captureLoneMod = -1;   // 조합을 기다리는 동안 눌린 수식키 (다른 키 없이 떼면 그 키로 받음)
 
         bool ModCtrl() { return phys.Contains(0x11) || phys.Contains(0xA2) || phys.Contains(0xA3); }
         bool ModShift() { return phys.Contains(0x10) || phys.Contains(0xA0) || phys.Contains(0xA1); }
@@ -43,7 +47,13 @@ namespace KeyFlow
                     else if (up) phys.Remove(vk);
                     try
                     {
-                        if (down && !repeat) { if (OnKeyDown(vk, k.time)) return (IntPtr)1; }
+                        if (up && captureCb != null && captureAllowLone && vk == captureLoneMod)
+                        {
+                            // 수식키만 눌렀다 뗌 → 그 키 하나 (예: press Ctrl)
+                            var cb = captureCb; captureCb = null; captureHint = null; captureLoneMod = -1;
+                            BeginInvoke(new Action(() => { cb(vk, false, false, false); UpdateButtons(); }));
+                        }
+                        else if (down && !repeat) { if (OnKeyDown(vk, k.time)) return (IntPtr)1; }
                         else if (up && recording) RecKeyUp(vk, k.time);
                     }
                     catch { }
@@ -64,7 +74,13 @@ namespace KeyFlow
             bool c = ModCtrl(), s = ModShift(), a = ModAlt();
             if (captureCb != null)
             {
-                if (captureCombo && KeyNames.IsModifier(vk)) return false; // 조합: 본 키를 기다림
+                if (captureCombo && KeyNames.IsModifier(vk))
+                {
+                    // 조합: 본 키를 기다림. 첫 수식키는 기억해 뒀다가 다른 키 없이 떼면 그 키로 받음
+                    if (captureLoneMod < 0 && captureAllowLone) captureLoneMod = vk;
+                    else captureLoneMod = int.MinValue;   // 수식키를 두 개 이상 누름 → 혼자 받지 않음
+                    return false;
+                }
                 var cb = captureCb; captureCb = null; captureHint = null;
                 int v = vk == 0x1B ? -1 : vk;
                 BeginInvoke(new Action(() => { cb(v, c, s, a); UpdateButtons(); }));
@@ -150,7 +166,7 @@ namespace KeyFlow
                                 if (!overSelf)
                                     RecDown("M" + btn, new RecItem { Mouse = true, Kind = "down", Btn = btn, X = m.pt.X, Y = m.pt.Y }, m.time);
                             }
-                            else RecUp("M" + btn, m.time);
+                            else RecUp("M" + btn, m.time, true, m.pt.X, m.pt.Y);
                         }
                     }
                 }
@@ -193,15 +209,18 @@ namespace KeyFlow
             openIdx[id] = rec.Count - 1; openT[id] = t;
         }
 
-        void RecUp(string id, uint t)
+        /// hasPos: 마우스 버튼을 뗀 위치. 누른 곳과 떨어져 있으면 드래그로 보고 그 위치에서 뗌
+        void RecUp(string id, uint t, bool hasPos = false, int x = 0, int y = 0)
         {
             int idx;
             if (!openIdx.TryGetValue(id, out idx)) return;
             uint dt = openT[id];
             openIdx.Remove(id); openT.Remove(id);
             var src = rec[idx];
-            if (idx == rec.Count - 1) { src.Kind = "tap"; src.Hold = (int)Math.Max(1u, t - dt); lastT = t; }
-            else RecAdd(new RecItem { Mouse = src.Mouse, Kind = "up", Vk = src.Vk, Btn = src.Btn, X = src.X, Y = src.Y }, t);
+            int ux = hasPos ? x : src.X, uy = hasPos ? y : src.Y;
+            bool dragged = src.Mouse && hasPos && (Math.Abs(ux - src.X) > 4 || Math.Abs(uy - src.Y) > 4);
+            if (idx == rec.Count - 1 && !dragged) { src.Kind = "tap"; src.Hold = (int)Math.Max(1u, t - dt); lastT = t; }
+            else RecAdd(new RecItem { Mouse = src.Mouse, Kind = "up", Vk = src.Vk, Btn = src.Btn, X = ux, Y = uy }, t);
         }
 
         void RecScroll(int dir, int x, int y, uint t)
