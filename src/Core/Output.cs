@@ -107,7 +107,27 @@ namespace KeyFlow
 
         public void Btn(string b, bool up, bool hasPos, int x, int y)
         {
-            if (hasPos) { if (!up) Move(x, y); else { Native.SetCursorPos(x, y); Native.SendMouseAbsolute(x, y); } }
+            if (hasPos)
+            {
+                if (!up) Move(x, y);
+                else
+                {
+                    // 누른 곳과 다른 곳에서 떼면(드래그) 실제로 옮겨야 게임에 전달됨. 같은 곳이면 바로 뗌
+                    Native.POINT cur; Native.GetCursorPos(out cur);
+                    if (Math.Abs(cur.X - x) > 1 || Math.Abs(cur.Y - y) > 1)
+                    {
+                        // 순간이동하면 드래그로 안 보는 게임이 있어서 중간 지점을 거쳐 끌고 감
+                        const int steps = 10;
+                        for (int i = 1; i < steps; i++)
+                        {
+                            int ix = cur.X + (x - cur.X) * i / steps, iy = cur.Y + (y - cur.Y) * i / steps;
+                            Native.SetCursorPos(ix, iy); Native.SendMouseAbsolute(ix, iy);
+                            Thread.Sleep(10);
+                        }
+                        Move(x, y);
+                    }
+                }
+            }
             uint f;
             if (b == "right") f = up ? 0x0010u : 0x0008u;
             else if (b == "middle") f = up ? 0x0040u : 0x0020u;

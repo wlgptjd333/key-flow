@@ -166,7 +166,7 @@ namespace KeyFlow
                                 if (!overSelf)
                                     RecDown("M" + btn, new RecItem { Mouse = true, Kind = "down", Btn = btn, X = m.pt.X, Y = m.pt.Y }, m.time);
                             }
-                            else RecUp("M" + btn, m.time);
+                            else RecUp("M" + btn, m.time, true, m.pt.X, m.pt.Y);
                         }
                     }
                 }
@@ -209,15 +209,18 @@ namespace KeyFlow
             openIdx[id] = rec.Count - 1; openT[id] = t;
         }
 
-        void RecUp(string id, uint t)
+        /// hasPos: 마우스 버튼을 뗀 위치. 누른 곳과 떨어져 있으면 드래그로 보고 그 위치에서 뗌
+        void RecUp(string id, uint t, bool hasPos = false, int x = 0, int y = 0)
         {
             int idx;
             if (!openIdx.TryGetValue(id, out idx)) return;
             uint dt = openT[id];
             openIdx.Remove(id); openT.Remove(id);
             var src = rec[idx];
-            if (idx == rec.Count - 1) { src.Kind = "tap"; src.Hold = (int)Math.Max(1u, t - dt); lastT = t; }
-            else RecAdd(new RecItem { Mouse = src.Mouse, Kind = "up", Vk = src.Vk, Btn = src.Btn, X = src.X, Y = src.Y }, t);
+            int ux = hasPos ? x : src.X, uy = hasPos ? y : src.Y;
+            bool dragged = src.Mouse && hasPos && (Math.Abs(ux - src.X) > 4 || Math.Abs(uy - src.Y) > 4);
+            if (idx == rec.Count - 1 && !dragged) { src.Kind = "tap"; src.Hold = (int)Math.Max(1u, t - dt); lastT = t; }
+            else RecAdd(new RecItem { Mouse = src.Mouse, Kind = "up", Vk = src.Vk, Btn = src.Btn, X = ux, Y = uy }, t);
         }
 
         void RecScroll(int dir, int x, int y, uint t)
