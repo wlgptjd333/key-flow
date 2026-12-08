@@ -340,14 +340,14 @@ namespace KeyFlow
             bKey.Click += (s, e) =>
             {
                 bKey.Text = "키를 누르세요…";
-                BeginCapture(true, "넣을 키를 누르세요 (Ctrl+C 같은 조합도 돼요) · Esc = 취소", (vk, c, sh, a) =>
+                BeginCapture(true, "넣을 키를 누르세요 (Ctrl+C 같은 조합, Ctrl 하나만도 돼요) · Esc = 취소", (vk, c, sh, a) =>
                 {
                     bKey.Text = "+ 키 누르기";
                     if (vk < 0) return;
                     string name = (c ? "Ctrl+" : "") + (sh ? "Shift+" : "") + (a ? "Alt+" : "") + KeyNames.Name(vk);
                     InsertLine("press " + name);
                     InsertLine("wait 100");
-                });
+                }, true);
             };
             var bWait = SideBtn("+ 대기", WaitChip, x2, 38, w);
             bWait.Click += (s, e) => InsertLine("wait 100");
