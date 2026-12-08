@@ -64,6 +64,7 @@ namespace KeyFlow
         [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
         [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint p);
         [DllImport("winmm.dll")] public static extern uint timeEndPeriod(uint p);
+        [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
 
         static readonly int InputSize = Marshal.SizeOf(typeof(INPUT));
 
@@ -97,6 +98,18 @@ namespace KeyFlow
             inp.type = 0;
             inp.u.mi.dx = dx; inp.u.mi.dy = dy; inp.u.mi.dwFlags = flags;
             SendInput(1, new[] { inp }, InputSize);
+        }
+
+        /// 실제 마우스처럼 커서를 (x, y) 로 옮기는 이동 이벤트를 보냄 (가상 데스크톱 전체 기준 절대 좌표).
+        /// SetCursorPos 는 커서만 순간이동시키고 이동 이벤트를 만들지 않아서, 게임(Roblox 등)이 위치가 바뀐 걸 모를 수 있음.
+        public static void SendMouseAbsolute(int x, int y)
+        {
+            int vx = GetSystemMetrics(76), vy = GetSystemMetrics(77);   // SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN
+            int vw = GetSystemMetrics(78), vh = GetSystemMetrics(79);   // SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN
+            if (vw <= 1 || vh <= 1) return;
+            int nx = (int)Math.Round((x - vx) * 65535.0 / (vw - 1));
+            int ny = (int)Math.Round((y - vy) * 65535.0 / (vh - 1));
+            SendMouse(0x0001 | 0x8000 | 0x4000, nx, ny);   // MOVE | ABSOLUTE | VIRTUALDESK
         }
 
         /// 마우스 휠: clicks 가 양수면 위로, 음수면 아래로
