@@ -85,16 +85,29 @@ namespace KeyFlow
             Native.SendWheel(clicks);
         }
 
+        /// 게임은 보통 매 프레임(약 16ms) 입력을 읽어서, 이동과 클릭이 한 프레임 안에 몰리면
+        /// 클릭이 예전 위치에서 일어난 걸로 처리되거나 무시됨. 그래서 사이사이 한 프레임 이상 쉼.
+        const int FrameMs = 20;
+        const int HoverMs = 70;
+
         public void Move(int x, int y)
         {
             Native.SetCursorPos(x, y);
-            Native.SendMouse(0x0001, 1, 0); Native.SendMouse(0x0001, -1, 0);   // 게임이 움직임을 알아채게 살짝 흔들기
-            Native.SetCursorPos(x, y);
+            Native.SendMouseAbsolute(x, y);                       // 실제 이동 이벤트 (Roblox 등은 이걸 봐야 위치를 갱신함)
+            Thread.Sleep(FrameMs);
+            Native.SendMouse(0x0001, 1, 0);                       // 그래도 못 알아채는 게임을 위해 1px 흔들기
+            Thread.Sleep(FrameMs);
+            Native.SendMouse(0x0001, -1, 0);
+            Native.SetCursorPos(x, y);                            // 마우스 가속 때문에 1px 어긋날 수 있어 정확히 맞춤
+            Native.SendMouseAbsolute(x, y);
+            // Roblox 버튼은 커서가 올라간(hover) 걸 먼저 알아야 클릭을 받음. 팝업처럼 막 나타난 버튼은
+            // 그걸 알아채는 데 몇 프레임 걸려서, 클릭 전에 넉넉히 머무름 (30fps 에서도 2프레임 이상)
+            Thread.Sleep(HoverMs);
         }
 
         public void Btn(string b, bool up, bool hasPos, int x, int y)
         {
-            if (hasPos) { if (!up) Move(x, y); else Native.SetCursorPos(x, y); }
+            if (hasPos) { if (!up) Move(x, y); else { Native.SetCursorPos(x, y); Native.SendMouseAbsolute(x, y); } }
             uint f;
             if (b == "right") f = up ? 0x0010u : 0x0008u;
             else if (b == "middle") f = up ? 0x0040u : 0x0020u;
