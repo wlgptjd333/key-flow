@@ -1,12 +1,12 @@
 # AGENTS.md — KeyFlow
 
-모든 AI 코딩 에이전트(Claude Code, Gemini/Antigravity, Codex 등)가 이 레포에서 작업할 때 먼저 읽는 파일입니다. 기능 · 스크립트 문법 · 구조는 [README.md](README.md)에 있습니다. 결정 기록은 [docs/decisions.md](docs/decisions.md).
+모든 AI 코딩 에이전트(Claude Code, Gemini/Antigravity, Codex 등)가 이 레포에서 작업할 때 먼저 읽는 파일입니다. **처음이면 [docs/MAP.md](docs/MAP.md)(5분 지도: 폴더 · 코드 흐름 · 어디를 고칠지)부터.** 기능 · 스크립트 문법은 [README.md](README.md)에 있습니다. 결정 기록은 [docs/decisions.md](docs/decisions.md).
 
 ## 한눈에
 
 - Windows용 키보드 · 마우스 매크로 도구. WinForms, **.NET Framework 4.x**, 실행 파일 하나(`KeyFlow.exe`). MIT, 공개 레포.
 - 사용자는 주로 Roblox 키 · 클릭 매크로로 씁니다. 사용자가 "매크로"라고 하면 이 앱입니다.
-- 버전: `src/Properties/AssemblyInfo.cs` (2026-12-06 기준 main 1.3.0). 릴리즈 노트는 `.github/release-notes.md`.
+- 버전: `src/Properties/AssemblyInfo.cs`. 릴리즈 노트는 `.github/release-notes.md`.
 
 ## 사용자와 일하는 방식 (모든 에이전트 공통)
 
@@ -39,8 +39,7 @@
 - PC의 소스 클론: `C:\Users\User\dev\key-flow`.
 - exe 교체 순서: 앱이 쉬는 중(상태 "준비됨")인지 확인 → 앱을 정상 종료(종료할 때 저장됨) → 기존 exe와 json을 `.bak`으로 백업 → 새 exe로 교체 → 다시 실행.
 
-## 주의 (2026-12-06 기준)
+## 주의 (2026-12-09 기준)
 
-- **PC에서 쓰는 exe에는 아직 GitHub에 올라가지 않은 기능이 있습니다.** 여러 매크로 한꺼번에 삭제(삭제 버튼 → 여러 개 선택, Del은 확인 없이 삭제, Ctrl+Z 되돌리기 20단계)는 PC 클론의 로컬 브랜치 `claude/multi-delete-macros`(커밋 50a3420)에만 있습니다. **main에서 다시 빌드해 설치하면 이 기능이 사라집니다.** 새 작업 전에 이 브랜치를 push하고 PR로 main에 합치세요(push는 사용자 확인 후).
-- 원격 브랜치 `claude/roblox-mouse-1796525526`(관리 창, 70ms hover)는 설치된 적 없는 실험입니다.
+- 매크로 관리 창(여러 개 골라 삭제, Ctrl+Z 되돌리기, 순서 · 이름)은 1.3.1에서 main에 들어갔습니다. 2026-12-06에 PC 클론의 로컬 브랜치 `claude/multi-delete-macros`(커밋 50a3420, 삭제 버튼 → 여러 개 선택, Del은 확인 없이)로 만든 exe가 PC에 설치된 적이 있습니다. main 빌드는 Delete를 누르면 한 번 확인합니다. PC의 exe를 main으로 바꿀 때는 이 차이를 사용자에게 알리세요. 그 로컬 브랜치는 관리 창으로 대체된 것으로 봅니다.
 - 게임은 백그라운드 입력이 구조적으로 안 됩니다([docs/BACKGROUND.md](docs/BACKGROUND.md)). 게임 클라이언트를 건드리는 우회는 하지 않습니다.
