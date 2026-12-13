@@ -27,8 +27,9 @@ namespace KeyFlow
         public override string ToString()
         {
             if (string.IsNullOrEmpty(Proc)) return "전체 · 지금 켜진 창 어디든";
-            if (Missing) return (string.IsNullOrEmpty(Title) ? Proc : Title) + "  (지금 꺼져 있음)";
-            return Title + "  [" + Proc + "]";
+            string shown = string.IsNullOrEmpty(Title) ? "" : (Title.Length <= 40 ? Title : Title.Substring(0, 40) + "…");
+            if (Missing) return (string.IsNullOrEmpty(shown) ? Proc : shown) + "  (지금 꺼져 있음)";
+            return shown + "  [" + Proc + "]";
         }
     }
 

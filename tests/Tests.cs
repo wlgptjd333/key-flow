@@ -213,6 +213,17 @@ static class T
             }
             finally { try { System.IO.Directory.Delete(dir, true); } catch { } }
         }
+        // ── UWP(ApplicationFrameHost) 긴 창 제목 매칭 (전체 + 예전 40자 잘림 저장값) ──
+        {
+            string longTitle = "Very Long Store App Window Title That Exceeds Forty Characters Easily";
+            string truncTitle = longTitle.Substring(0, 40) + "…";
+            var fgExact = new FgOut("ApplicationFrameHost", longTitle, 1, () => (IntPtr)99, h => 2u, pid => "ApplicationFrameHost", h => longTitle);
+            Check(!fgExact.Blocked(), "fgout: UWP full long title matches");
+            var fgLegacy = new FgOut("ApplicationFrameHost", truncTitle, 1, () => (IntPtr)99, h => 2u, pid => "ApplicationFrameHost", h => longTitle);
+            Check(!fgLegacy.Blocked(), "fgout: UWP legacy truncated title matches");
+            var fgOther = new FgOut("ApplicationFrameHost", truncTitle, 1, () => (IntPtr)99, h => 2u, pid => "ApplicationFrameHost", h => "Different App");
+            Check(fgOther.Blocked(), "fgout: UWP different title stays blocked");
+        }
 
         if (ci)
         {

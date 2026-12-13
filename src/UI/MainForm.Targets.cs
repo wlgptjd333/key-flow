@@ -82,7 +82,7 @@ namespace KeyFlow
             {
                 string key = w.Proc == "ApplicationFrameHost" ? w.Proc + "|" + w.Title : w.Proc;
                 if (!seen.Add(key)) continue;
-                found.Add(new TargetItem { Proc = w.Proc, Title = Trunc(w.Title, 40) });
+                found.Add(new TargetItem { Proc = w.Proc, Title = w.Title });
             }
             found = found.OrderBy(t => t.Title).ToList();
             items.AddRange(found);
@@ -105,7 +105,7 @@ namespace KeyFlow
             {
                 var t = items[i];
                 if (!t.Proc.Equals(store.Target, StringComparison.OrdinalIgnoreCase)) continue;
-                if (t.Proc == "ApplicationFrameHost" && !string.Equals(Trunc(store.TargetTitle ?? "", 40), t.Title)) continue;
+                if (t.Proc == "ApplicationFrameHost" && !string.Equals(Trunc(store.TargetTitle ?? "", 40), Trunc(t.Title ?? "", 40))) continue;
                 return i;
             }
             return -1;

@@ -27,9 +27,9 @@ namespace KeyFlow
 
         bool captureAllowLone; int captureLoneMod = -1;   // 조합을 기다리는 동안 눌린 수식키 (다른 키 없이 떼면 그 키로 받음)
 
-        bool ModCtrl() { return phys.Contains(0x11) || phys.Contains(0xA2) || phys.Contains(0xA3); }
-        bool ModShift() { return phys.Contains(0x10) || phys.Contains(0xA0) || phys.Contains(0xA1); }
-        bool ModAlt() { return phys.Contains(0x12) || phys.Contains(0xA4) || phys.Contains(0xA5); }
+        bool ModCtrl() { return (Native.GetAsyncKeyState(0x11) & 0x8000) != 0; }
+        bool ModShift() { return (Native.GetAsyncKeyState(0x10) & 0x8000) != 0; }
+        bool ModAlt() { return (Native.GetAsyncKeyState(0x12) & 0x8000) != 0; }
 
         IntPtr KbProc(int n, IntPtr w, IntPtr l)
         {
@@ -60,13 +60,6 @@ namespace KeyFlow
                 }
             }
             return Native.CallNextHookEx(kbHook, n, w, l);
-        }
-
-        bool IsHotkeyVk(int vk)
-        {
-            if ((hkPlay != null && hkPlay.Vk == vk) || (hkRec != null && hkRec.Vk == vk)) return true;
-            foreach (var kv in macroHotkeys) if (kv.Value.Vk == vk) return true;
-            return false;
         }
 
         bool OnKeyDown(int vk, uint t)
@@ -196,9 +189,11 @@ namespace KeyFlow
             UpdateButtons(); Tick();
         }
 
+        static int ElapsedMs(uint now, uint prev) { int d = unchecked((int)(now - prev)); return d < 0 ? 0 : d; }
+
         void RecAdd(RecItem it, uint t)
         {
-            if (hasLast && rec.Count > 0) rec[rec.Count - 1].Delay = (int)Math.Min(60000u, t - lastT);
+            if (hasLast && rec.Count > 0) rec[rec.Count - 1].Delay = Math.Min(60000, ElapsedMs(t, lastT));
             rec.Add(it); lastT = t; hasLast = true;
         }
 
@@ -219,7 +214,7 @@ namespace KeyFlow
             var src = rec[idx];
             int ux = hasPos ? x : src.X, uy = hasPos ? y : src.Y;
             bool dragged = src.Mouse && hasPos && (Math.Abs(ux - src.X) > 4 || Math.Abs(uy - src.Y) > 4);
-            if (idx == rec.Count - 1 && !dragged) { src.Kind = "tap"; src.Hold = (int)Math.Max(1u, t - dt); lastT = t; }
+            if (idx == rec.Count - 1 && !dragged) { src.Kind = "tap"; src.Hold = Math.Max(1, ElapsedMs(t, dt)); lastT = t; }
             else RecAdd(new RecItem { Mouse = src.Mouse, Kind = "up", Vk = src.Vk, Btn = src.Btn, X = ux, Y = uy }, t);
         }
 
@@ -228,7 +223,7 @@ namespace KeyFlow
             if (rec.Count > 0 && hasLast)
             {
                 var last = rec[rec.Count - 1];
-                if (last.Kind == "scroll" && Math.Sign(last.Clicks) == dir && t - lastT < 400 && Math.Abs(last.X - x) < 40 && Math.Abs(last.Y - y) < 40)
+                if (last.Kind == "scroll" && Math.Sign(last.Clicks) == dir && ElapsedMs(t, lastT) < 400 && Math.Abs(last.X - x) < 40 && Math.Abs(last.Y - y) < 40)
                 { last.Clicks += dir; lastT = t; return; }
             }
             RecAdd(new RecItem { Mouse = true, Kind = "scroll", Clicks = dir, X = x, Y = y }, t);
@@ -236,13 +231,11 @@ namespace KeyFlow
 
         void RecKeyDown(int vk, uint t)
         {
-            if (IsHotkeyVk(vk)) return;
             RecDown("K" + vk, new RecItem { Kind = "down", Vk = vk }, t);
         }
 
         void RecKeyUp(int vk, uint t)
         {
-            if (IsHotkeyVk(vk)) return;
             RecUp("K" + vk, t);
         }
 
@@ -268,7 +261,7 @@ namespace KeyFlow
                 RecAdd(new RecItem { Mouse = src.Mouse, Kind = "up", Vk = src.Vk, Btn = src.Btn, X = src.X, Y = src.Y }, now);
             }
             openIdx.Clear(); openT.Clear();
-            if (rec.Count > 0 && stillOpen.Count == 0) rec[rec.Count - 1].Delay = (int)Math.Min(60000u, now - lastT);
+            if (rec.Count > 0 && stillOpen.Count == 0) rec[rec.Count - 1].Delay = Math.Min(60000, ElapsedMs(now, lastT));
 
             UpdateButtons();
             if (rec.Count == 0) { Flash("녹화된 입력이 없어요", WarnText, 3000); return; }

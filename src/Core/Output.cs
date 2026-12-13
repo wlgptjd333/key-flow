@@ -72,7 +72,11 @@ namespace KeyFlow
             if (!nameCache.TryGetValue(pid, out name)) { name = processName(pid) ?? ""; nameCache[pid] = name; }
             bool match = string.Equals(name, targetProc, StringComparison.OrdinalIgnoreCase);
             if (match && string.Equals(targetProc, "ApplicationFrameHost", StringComparison.OrdinalIgnoreCase))
-                match = string.Equals(titleOf(fg), targetTitle);
+            {
+                string fgTitle = titleOf(fg) ?? "";
+                match = string.Equals(fgTitle, targetTitle)
+                    || (targetTitle.EndsWith("…") && fgTitle.StartsWith(targetTitle.Substring(0, targetTitle.Length - 1)));
+            }
             if (!match) { reason = "'" + targetName + "' 창이 활성화되면 이어서 해요"; return true; }
             return false;
         }
