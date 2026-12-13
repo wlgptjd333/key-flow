@@ -72,7 +72,7 @@ namespace KeyFlow
             if (string.IsNullOrEmpty(store.HotRec)) store.HotRec = "F8";
             if (string.IsNullOrEmpty(store.HotPos)) store.HotPos = "F9";
             if (store.DefaultHold <= 0) store.DefaultHold = 50;
-            if (store.ImageTol <= 0) store.ImageTol = 30;
+            if (store.ImageTol < 0 || store.ImageTol > 255) store.ImageTol = 30;
         }
 
         void SaveStore()

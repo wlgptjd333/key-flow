@@ -265,6 +265,11 @@ namespace KeyFlow
                         }
                     case "if":
                         {
+                            if (o.Window == IntPtr.Zero)
+                            {
+                                int g = WaitUntilAllowed(o, heldK, heldB);
+                                if (g != R_OK) return g;
+                            }
                             bool ok = Check(c, o);
                             if (c.Not) ok = !ok;
                             var body = ok ? c.Body : c.Else;
@@ -279,8 +284,16 @@ namespace KeyFlow
                     case "waitcolor":
                         {
                             var sw = Stopwatch.StartNew();
-                            while (!Check(c, o))
+                            while (true)
                             {
+                                if (o.Window == IntPtr.Zero && o.Blocked())
+                                {
+                                    sw.Stop();
+                                    int g = WaitUntilAllowed(o, heldK, heldB);
+                                    if (g != R_OK) return g;
+                                    sw.Start();
+                                }
+                                if (Check(c, o)) break;
                                 if (c.Timeout > 0 && sw.ElapsedMilliseconds >= c.Timeout) break;
                                 if (Sleep(120)) return R_STOP;
                             }
