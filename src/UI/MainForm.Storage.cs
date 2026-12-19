@@ -111,6 +111,7 @@ namespace KeyFlow
             ed.Text = Cur.Script.Replace("\r\n", "\n");
             ed.SelectAll(); ed.SelectionFont = fCode; ed.Select(0, 0);
             ed.ClearUndo();
+            RestoreEditorState();
             tbCount.Text = Cur.Count.ToString();
             loading = false;
             errLine = -1; errMsg = null; parseDirty = true; lastEditTick = 0;
@@ -316,7 +317,16 @@ namespace KeyFlow
             });
         }
 
+        /// 전역 단축키(시작/녹화/위치, 매크로별)와 편집기 단축키 중 이 키를 쓰는 것
         string HotkeyOwner(string hk, Macro except)
+        {
+            string g = GlobalHotkeyOwner(hk, except);
+            if (g != null) return g;
+            var a = EditorKeys.Owner(store.EditorKeys, hk, null);
+            return a == null ? null : "편집기: " + a.Label;
+        }
+
+        string GlobalHotkeyOwner(string hk, Macro except)
         {
             if (string.Equals(hk, store.HotPlay, StringComparison.OrdinalIgnoreCase)) return "시작/정지";
             if (string.Equals(hk, store.HotRec, StringComparison.OrdinalIgnoreCase)) return "녹화";

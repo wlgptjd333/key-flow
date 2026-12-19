@@ -116,6 +116,7 @@ namespace KeyFlow
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { Icon = MakeIcon(); }
 
             BuildUi();
+            ApplyEditorKeys();
             RefreshMacroCombo();
             LoadMacroToUi();
             RefreshTargets();
@@ -306,19 +307,33 @@ namespace KeyFlow
             ed.ScrollBars = RichTextBoxScrollBars.Both; ed.LanguageOption = RichTextBoxLanguageOptions.UIFonts;
             ed.TextChanged += (s, e) =>
             {
-                if (loading) return;
+                if (loading || hlBusy) return;
                 Cur.Script = ed.Text; MarkDirty(); parseDirty = true; lastEditTick = Environment.TickCount; gutter.Invalidate();
+                hlDirty = true;
+                if (!applying) RecordTyping();
             };
             ed.VScroll += (s, e) => gutter.Invalidate();
             ed.Resize += (s, e) => gutter.Invalidate();
-            ed.SelectionChanged += (s, e) => gutter.Invalidate();
+            ed.SelectionChanged += (s, e) =>
+            {
+                gutter.Invalidate();
+                if (!loading && !hlBusy && !applying && editBatch == 0) Hist().UpdateCaret(ed.SelectionStart, ed.SelectionLength);
+            };
             ed.KeyDown += EditorKeyDown;
+            ed.KeyPress += (s, e) =>
+            {
+                // 공백만 있는 줄에서 } 를 치면 블록 시작 줄에 맞춰 내어씀
+                if (e.KeyChar == '}' && !Native.ImeComposing(ed.Handle) && RunEdit(EditOps.TypeCloseBrace)) e.Handled = true;
+            };
+            ed.HandleCreated += (s, e) => OnEditorHandleCreated();
             ed.ContextMenuStrip = BuildEditorMenu();
             gutter.Ed = ed;
             edBox.Controls.Add(ed); edBox.Controls.Add(gutter);
             edWrap.Controls.Add(edBox);
+            edWrap.Controls.Add(BuildFindBar());
             var edTitle = new Panel(); edTitle.Dock = DockStyle.Top; edTitle.Height = S(26); edTitle.BackColor = Bg;
-            edTitle.Controls.Add(Lbl("스크립트 — 여기서 직접 고치거나 복사/붙여넣기 하세요", Muted, fSmall, 16, 4));
+            lblEdTitle = Lbl("스크립트", Muted, fSmall, 16, 4);
+            edTitle.Controls.Add(lblEdTitle);
             main.Controls.Add(edWrap);
             main.Controls.Add(edTitle);
             main.Controls.Add(side);
@@ -345,8 +360,7 @@ namespace KeyFlow
                     bKey.Text = "+ 키 누르기";
                     if (vk < 0) return;
                     string name = (c ? "Ctrl+" : "") + (sh ? "Shift+" : "") + (a ? "Alt+" : "") + KeyNames.Name(vk);
-                    InsertLine("press " + name);
-                    InsertLine("wait 100");
+                    Batch(() => { InsertLine("press " + name); InsertLine("wait 100"); });
                 }, true);
             };
             var bWait = SideBtn("+ 대기", WaitChip, x2, 38, w);
@@ -400,7 +414,7 @@ namespace KeyFlow
             bHelp.Click += (s, e) => ShowHelp();
             side.Controls.Add(bHelp);
             var tipLbl = new Label();
-            tipLbl.Text = "· 녹화하면 스크립트로 바뀌어요\n· 글자만 고치면 키/시간이 바뀌어요\n· 오른쪽 클릭 → 복사/붙여넣기\n· 마우스를 올리면 설명이 나와요";
+            tipLbl.Text = "· 녹화하면 스크립트로 바뀌어요\n· 글자만 고치면 키/시간이 바뀌어요\n· # 뒤는 실행 안 돼요 (메모 · 잠시 끄기)\n· 마우스를 올리면 설명이 나와요";
             tipLbl.Font = fSmall; tipLbl.ForeColor = Muted; tipLbl.AutoSize = true; tipLbl.Location = new Point(S(x), S(418));
             side.Controls.Add(tipLbl);
             return side;
@@ -409,7 +423,7 @@ namespace KeyFlow
         ContextMenuStrip MoreMenu()
         {
             var m = new ContextMenuStrip();
-            m.Items.Add("누른 채로 두기 / 떼기  (down W … up W)", null, (s, e) => { InsertLine("down W"); InsertLine("wait 1000"); InsertLine("up W"); });
+            m.Items.Add("누른 채로 두기 / 떼기  (down W … up W)", null, (s, e) => Batch(() => { InsertLine("down W"); InsertLine("wait 1000"); InsertLine("up W"); }));
             m.Items.Add("키 조합  (press Ctrl+C)", null, (s, e) => InsertLine("press Ctrl+C"));
             m.Items.Add("오래 누르기  (press E 1000)", null, (s, e) => InsertLine("press E 1000"));
             m.Items.Add("랜덤 대기  (wait 100 300)", null, (s, e) => InsertLine("wait 100 300"));
@@ -421,29 +435,11 @@ namespace KeyFlow
             return m;
         }
 
-        ContextMenuStrip BuildEditorMenu()
-        {
-            var m = new ContextMenuStrip();
-            m.Items.Add("실행 취소 (Ctrl+Z)", null, (s, e) => ed.Undo());
-            m.Items.Add(new ToolStripSeparator());
-            m.Items.Add("잘라내기", null, (s, e) => ed.Cut());
-            m.Items.Add("복사", null, (s, e) => ed.Copy());
-            m.Items.Add("붙여넣기", null, (s, e) => PastePlain());
-            m.Items.Add("모두 선택", null, (s, e) => ed.SelectAll());
-            m.Items.Add(new ToolStripSeparator());
-            m.Items.Add("스크립트 전체 복사", null, (s, e) => { if (ed.TextLength > 0) Clipboard.SetText(ed.Text.Replace("\n", "\r\n")); Flash("스크립트를 복사했어요", OkText, 2500); });
-            return m;
-        }
-
         void EditorKeyDown(object sender, KeyEventArgs e)
         {
             if ((e.Control && e.KeyCode == Keys.V) || (e.Shift && e.KeyCode == Keys.Insert))
             {
                 e.SuppressKeyPress = true; e.Handled = true; PastePlain();
-            }
-            else if (e.KeyCode == Keys.Tab && !e.Control)
-            {
-                e.SuppressKeyPress = true; e.Handled = true; ed.SelectedText = "    ";
             }
         }
 
