@@ -43,6 +43,11 @@ namespace KeyFlow
         /// 선택한 줄을 블록으로 감싸거나, 선택이 없으면 예시 블록을 넣음
         void WrapBlock(string header, string headerWhenWrapping, params string[] sample)
         {
+            Batch(() => WrapBlockNow(header, headerWhenWrapping, sample));
+        }
+
+        void WrapBlockNow(string header, string headerWhenWrapping, string[] sample)
+        {
             string t = ed.Text;
             if (ed.SelectionLength > 0)
             {
@@ -106,9 +111,9 @@ namespace KeyFlow
                 n++;
             }
             if (n == 0) { Flash(KeyNames.Name(fromVk) + " 키를 쓰는 줄이 없어요", WarnText, 3000); return; }
-            ed.SelectAll();
-            ed.SelectedText = string.Join("\n", lines);
-            Flash("✓ " + KeyNames.Name(fromVk) + " → " + toName + " 로 " + n + "곳 바꿨어요 (Ctrl+Z 로 되돌리기)", OkText, 4000);
+            string nt = string.Join("\n", lines);
+            RunEdit(st => new EditState(nt, Math.Min(st.Start, nt.Length), 0));
+            Flash("✓ " + KeyNames.Name(fromVk) + " → " + toName + " 로 " + n + "곳 바꿨어요 (" + DisplayKey(EdKey("undo")) + " 로 되돌리기)", OkText, 4000);
         }
 
         static bool SameKey(int a, int b)
@@ -180,7 +185,7 @@ namespace KeyFlow
             parseDirty = true;
 
             var m = new ContextMenuStrip();
-            m.Items.Add("보일 때까지 기다렸다가 클릭", null, (s, e) => { InsertLine("wait image " + name); InsertLine("click image " + name); });
+            m.Items.Add("보일 때까지 기다렸다가 클릭", null, (s, e) => Batch(() => { InsertLine("wait image " + name); InsertLine("click image " + name); }));
             m.Items.Add("보이면 클릭 (없으면 넘어감)", null, (s, e) => InsertLine("click image " + name));
             m.Items.Add("보일 때만 실행  (if image … { })", null, (s, e) => WrapBlock("if image " + name + " {", null));
             m.Items.Add("안 보일 때만 실행  (if not image … { })", null, (s, e) => WrapBlock("if not image " + name + " {", null));
@@ -225,6 +230,7 @@ namespace KeyFlow
         {
             TrackForeground();
             if (dirty && Environment.TickCount - dirtyTick > 700) SaveStore();
+            if (hlDirty && !hlBusy && Environment.TickCount - lastEditTick > 120) Highlight(false);
             if (parseDirty && Environment.TickCount - lastEditTick > 250) CheckScript();
 
             int pl = (playing && playingMacro == Cur) ? playLine : -1;

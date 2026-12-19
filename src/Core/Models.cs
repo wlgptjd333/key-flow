@@ -32,12 +32,14 @@ namespace KeyFlow
         public int DefaultHold;
         public int ImageTol;
         public bool TargetBackground;   // 프로그램을 골랐을 때: false = 그 창이 활성일 때만 실제 입력, true = 백그라운드(메시지)
+        public Dictionary<string, string> EditorKeys;   // 편집기 단축키 중 사용자가 바꾼 것만 (동작 id → 키, "" = 없음). 나머지는 기본값
         public Store()
         {
             Macros = new List<Macro>(); Selected = 0;
             HotPlay = "F6"; HotRec = "F8"; HotPos = "F9";
             TopMost = false; RecMouse = false; Target = ""; TargetTitle = "";
             DefaultHold = 50; ImageTol = 30; TargetBackground = false;
+            EditorKeys = new Dictionary<string, string>();
         }
     }
 

@@ -113,8 +113,7 @@ namespace KeyFlow
             UpdateButtons();
             if (mode == "click")
             {
-                InsertLine("click " + x + " " + y);
-                InsertLine("wait 100");
+                Batch(() => { InsertLine("click " + x + " " + y); InsertLine("wait 100"); });
                 Flash("✓ click " + x + " " + y + " 를 넣었어요", OkText, 3000);
             }
             else

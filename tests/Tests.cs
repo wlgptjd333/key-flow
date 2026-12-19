@@ -225,6 +225,9 @@ static class T
             Check(fgOther.Blocked(), "fgout: UWP different title stays blocked");
         }
 
+        // ── 편집기 (주석, 들여쓰기, 줄 옮기기, 찾기, 되돌리기, 색칠, 단축키) ──
+        EditorTests.Run(Check);
+
         if (ci)
         {
             Console.WriteLine(fails == 0 ? "ALL PASSED (CI)" : fails + " FAILED");

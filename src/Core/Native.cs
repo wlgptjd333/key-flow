@@ -66,6 +66,24 @@ namespace KeyFlow
         [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint p);
         [DllImport("winmm.dll")] public static extern uint timeEndPeriod(uint p);
         [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
+        [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+        [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, ref POINT l);
+        [DllImport("imm32.dll")] public static extern IntPtr ImmGetContext(IntPtr h);
+        [DllImport("imm32.dll")] public static extern bool ImmReleaseContext(IntPtr h, IntPtr ctx);
+        [DllImport("imm32.dll", CharSet = CharSet.Unicode)] public static extern int ImmGetCompositionStringW(IntPtr ctx, int index, IntPtr buf, int len);
+
+        /// 한글 조합 중인지 (조합 중에 글자 색을 바꾸면 조합이 깨질 수 있어서)
+        public static bool ImeComposing(IntPtr h)
+        {
+            try
+            {
+                IntPtr ctx = ImmGetContext(h);
+                if (ctx == IntPtr.Zero) return false;
+                try { return ImmGetCompositionStringW(ctx, 0x0008, IntPtr.Zero, 0) > 0; }   // GCS_COMPSTR
+                finally { ImmReleaseContext(h, ctx); }
+            }
+            catch { return false; }
+        }
 
         static readonly int InputSize = Marshal.SizeOf(typeof(INPUT));
 
