@@ -23,6 +23,7 @@ namespace KeyFlow
             hkPlay = Hotkey.Parse(store.HotPlay);
             hkRec = Hotkey.Parse(store.HotRec);
             hkPos = Hotkey.Parse(store.HotPos);
+            ApplyEditorKeys();
             var list = new List<KeyValuePair<Macro, Hotkey>>();
             foreach (var m in store.Macros)
             {
@@ -34,7 +35,7 @@ namespace KeyFlow
 
         void ShowSettings()
         {
-            var f = DarkDialog("설정", 520, 420);
+            var f = DarkDialog("설정", 520, 470);
             f.Controls.Add(Lbl("단축키 — 칸을 누른 다음 원하는 키를 누르세요 (Ctrl/Shift/Alt 조합 가능)", Muted, fSmall, 18, 14));
             Func<string> getPlay = () => store.HotPlay; Func<string> getRec = () => store.HotRec; Func<string> getPos = () => store.HotPos;
             AddHotkeyRow(f, "시작 / 정지", 40, getPlay, v => store.HotPlay = v);
@@ -68,9 +69,15 @@ namespace KeyFlow
             tip.SetToolTip(cbMode, "그 창이 활성일 때만: 실제 키보드처럼 입력하고, 다른 창으로 가면 자동 일시정지. 게임도 동작해요.\n백그라운드: 포커스를 안 건드리고 창에 직접 보내요. 메모장 같은 일반 프로그램만 반응하고, 게임은 무시해요.");
             f.Controls.Add(cbMode);
 
-            f.Controls.Add(Lbl("어느 프로그램에 보낼지는 메인 화면 '입력 보낼 곳' 에서 골라요 · 매크로별 단축키는 위쪽 '단축키' 버튼", Muted, fSmall, 18, 340));
+            f.Controls.Add(Lbl("편집기 단축키", TextC, fUi, 18, 346));
+            var bEdKeys = Btn("보기 · 바꾸기…", Chip, TextC, 230, 32, fUi); bEdKeys.Location = new Point(S(210), S(340));
+            tip.SetToolTip(bEdKeys, "Ctrl+/ 줄 잠시 끄기, Ctrl+D 줄 복제, Ctrl+Tab 다음 매크로 같은 편집기 단축키를 보고 바꿔요");
+            bEdKeys.Click += (s, e) => ShowEditorKeys(f);
+            f.Controls.Add(bEdKeys);
 
-            var close = Btn("닫기", Accent, Color.White, 100, 34, fUi); close.Location = new Point(S(342), S(368));
+            f.Controls.Add(Lbl("어느 프로그램에 보낼지는 메인 화면 '입력 보낼 곳' 에서 골라요 · 매크로별 단축키는 위쪽 '단축키' 버튼", Muted, fSmall, 18, 390));
+
+            var close = Btn("닫기", Accent, Color.White, 100, 34, fUi); close.Location = new Point(S(342), S(418));
             close.DialogResult = DialogResult.OK;
             f.Controls.Add(close); f.AcceptButton = close;
             f.FormClosed += (s, e) => { captureCb = null; };
@@ -110,7 +117,7 @@ namespace KeyFlow
             var box = new RichTextBox();
             box.Dock = DockStyle.Fill; box.ReadOnly = true; box.BorderStyle = BorderStyle.None; box.BackColor = EdBg; box.ForeColor = TextC;
             box.Font = fCodeSmall; box.DetectUrls = false; box.LanguageOption = RichTextBoxLanguageOptions.UIFonts;
-            box.Text = HelpText;
+            box.Text = HelpText + EditorHelp();
             var wrap = new Panel(); wrap.Dock = DockStyle.Fill; wrap.Padding = new Padding(S(16)); wrap.BackColor = EdBg;
             wrap.Controls.Add(box);
             f.Controls.Add(wrap);
@@ -167,7 +174,7 @@ wait color 800 450 FF8800    그 색이 될 때까지 기다리기
 wait image 버튼.png in 0 0 800 600
 
 ■ 기타
-# 메모                       # 뒤는 실행 안 됨
+# 메모                       # 뒤는 실행 안 됨 (줄 잠시 끄기: 아래 '편집기 단축키')
 
 ■ 키 이름
 A~Z  0~9  F1~F12  Space  Enter  Tab  Esc  Backspace

@@ -26,6 +26,7 @@
 - **녹화 → 스크립트** — 키보드(선택하면 마우스 클릭까지)를 녹화하면 사람이 읽을 수 있는 스크립트로 바뀝니다. 글자만 고치면 키와 시간이 바뀝니다.
 - **간단한 스크립트 언어** — `press`, `wait`, `click`, `loop`, `if` 정도만 알면 됩니다. 복사/붙여넣기로 공유할 수 있습니다.
 - **화면 인식** — 화면 일부를 드래그해서 저장하면, 그 이미지가 나타날 때까지 기다리거나 클릭하거나 조건으로 쓸 수 있습니다. 특정 위치의 색으로도 분기할 수 있습니다.
+- **IDE 같은 편집기** — VS Code · JetBrains 처럼 `Ctrl+/` 로 줄을 잠시 끄고 켜기(주석, `loop`/`if` 줄에서는 블록 통째로), `Ctrl+D` 줄 복제, `Alt+↑/↓` 줄 옮기기, `Ctrl+Shift+K` 줄 삭제, `Tab`/`Shift+Tab` 여러 줄 들여쓰기, `Ctrl+F`/`Ctrl+H` 찾기·바꾸기, `Ctrl+G` 줄 이동, `Ctrl+Tab` 다음 매크로, Enter 자동 들여쓰기 · `}` 자동 닫기, 문법 색, 매크로별 되돌리기. 편집기 단축키는 **설정 → 편집기 단축키** 에서 모두 바꿀 수 있습니다.
 - **단축키** — 시작/정지·녹화 단축키를 바꿀 수 있고, 매크로마다 전용 단축키를 따로 정할 수 있습니다.
 - **매크로 관리** — 위쪽 '관리' 버튼에서 여러 매크로를 골라 한 번에 지우기(Delete → Enter, Ctrl+Z 로 되돌리기), 순서·이름 바꾸기.
 - **반복** — 무한 반복 버튼 하나, 또는 횟수 지정. 스크립트 안에서 `loop` 로 부분 반복도 됩니다.
@@ -127,6 +128,7 @@ GitHub Actions 가 push 마다 빌드와 테스트를 돌리고, `v*` 태그를 
 src/
 ├─ Core/                     UI 와 분리된 엔진 (테스트 대상)
 │  ├─ Script.cs              스크립트 파서: 줄 단위 토큰화 → 명령 트리 (loop / if / else 블록 스택)
+│  ├─ Editing.cs             편집기 동작: 주석 토글 · 줄 편집 · 자동 들여쓰기 · 찾기 · 되돌리기 기록 · 문법 색 · 편집기 단축키
 │  ├─ Output.cs              입력 출력부: FgOut(SendInput) · BgOut(PostMessage)
 │  ├─ Vision.cs              화면/창 캡처와 템플릿 이미지 매칭
 │  ├─ Keys.cs                키 이름 ↔ 가상 키 코드, 단축키 조합
@@ -135,11 +137,12 @@ src/
 │  └─ StoreFile.cs           저장 파일 읽기/쓰기 (임시 파일 → 바꿔치기, 깨진 파일 감지)
 ├─ UI/
 │  ├─ MainForm*.cs           partial class 로 역할별 분리
-│  │                         (Storage · Settings · Targets · Editor · Input(훅·녹화) · Runner(실행))
+│  │                         (Storage · Settings · Targets · Editor · Code(IDE 단축키·찾기·색) · Input(훅·녹화) · Runner(실행))
 │  ├─ Gutter.cs              줄 번호 · 실행 중인 줄 · 오류 줄 표시
 │  └─ SnipForm.cs            화면 영역 선택(캡처) 오버레이
 └─ Program.cs
 tests/Tests.cs               파서 · 이미지 매칭 · 백그라운드 입력 테스트
+tests/EditorTests.cs         편집기 동작 테스트 (주석 · 줄 편집 · 찾기 · 되돌리기 · 색 · 단축키)
 ```
 
 **실행 흐름**: 스크립트 텍스트 → `ScriptParser.Parse` → `List<Cmd>` 트리 → 백그라운드 스레드에서 `Exec` 가 재귀적으로 실행 → `IOut` 구현체가 실제 입력을 보냄.
