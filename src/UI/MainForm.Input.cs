@@ -136,6 +136,37 @@ namespace KeyFlow
         void OnPositionPicked(string mode, int x, int y)
         {
             UpdateButtons();
+            int sx = x, sy = y;   // 색은 실제 화면 자리에서 읽음
+            var frame = WinFrame.Find(ed.Text);
+            string addFrame = null;
+            if (frame != null)
+            {
+                // 이미 창 기준으로 쓰는 스크립트: 창이 그 뒤로 옮겨졌으면 처음 찍을 때의 좌표로 바꿔서 적음
+                var now = Native.ClientBounds(FindTargetWindow(frame.Text, null));
+                if (!now.IsEmpty) { var p = WinFrame.Map(now, new Rectangle(frame.RX, frame.RY, frame.RW, frame.RH), x, y); x = p.X; y = p.Y; }
+            }
+            else
+            {
+                string proc, err; int el; Rectangle r;
+                var prog = ScriptParser.Parse(ed.Text, store.DefaultHold, out err, out el);
+                if (prog != null && !WinFrame.UsesPositions(prog) && FrameAt(x, y, out proc, out r)) addFrame = WinFrame.Line(proc, r) + FrameNote;
+            }
+            Batch(() =>
+            {
+                if (addFrame != null)
+                {
+                    int s = ed.SelectionStart, n = ed.SelectionLength;
+                    ed.Select(0, 0); ed.SelectedText = addFrame + "\n";
+                    ed.Select(s + addFrame.Length + 1, n);
+                }
+                InsertPosition(mode, x, y, sx, sy);
+            });
+        }
+
+        const string FrameNote = "   # 창을 옮겨도 이 창 기준으로 클릭해요";
+
+        void InsertPosition(string mode, int x, int y, int sx, int sy)
+        {
             if (mode == "click")
             {
                 Batch(() => { InsertLine("click " + x + " " + y); InsertLine("wait 100"); });
@@ -143,7 +174,7 @@ namespace KeyFlow
             }
             else
             {
-                var px = Vision.CaptureScreen(new Rectangle(x, y, 1, 1));
+                var px = Vision.CaptureScreen(new Rectangle(sx, sy, 1, 1));
                 string hex = Hex(px.D[0]);
                 WrapBlock("if color " + x + " " + y + " " + hex + " {", null);
                 Flash("✓ (" + x + ", " + y + ") 의 색 " + hex + " 일 때만 실행하는 블록을 넣었어요. 안쪽 줄을 바꿔 쓰세요", OkText, 5000);
@@ -204,6 +235,7 @@ namespace KeyFlow
             if (playing || recording) return;
             posMode = null; CancelCapture();
             rec = new List<RecItem>(); hasLast = false; openIdx.Clear(); openT.Clear();
+            recFrameProc = null; recFrameAsked = false;
             recording = true;
             if (store.RecMouse)
             {
@@ -221,9 +253,28 @@ namespace KeyFlow
             rec.Add(it); lastT = t; hasLast = true;
         }
 
+        string recFrameProc; Rectangle recFrame; bool recFrameAsked;   // 첫 클릭이 들어간 창과 그때 자리
+
+        /// 첫 마우스 입력 때 그 창을 기억 (훅 안에서 오래 걸리지 않게 나중에 확인)
+        void RememberRecFrame(int x, int y)
+        {
+            if (recFrameAsked) return;
+            recFrameAsked = true;
+            BeginInvoke(new Action(() => { string p; Rectangle r; if (FrameAt(x, y, out p, out r)) { recFrameProc = p; recFrame = r; } }));
+        }
+
+        /// 녹화한 클릭이 모두 한 창 안이고 그 창이 그대로면 window 줄. 아니면 "" (화면 좌표 그대로)
+        string RecFrameLine(List<RecItem> items)
+        {
+            if (recFrameProc == null || Native.ClientBounds(FindTargetWindow(recFrameProc, null)) != recFrame) return "";
+            foreach (var it in items) if (it.Mouse && !recFrame.Contains(it.X, it.Y)) return "";
+            return WinFrame.Line(recFrameProc, recFrame) + FrameNote + "\n";
+        }
+
         void RecDown(string id, RecItem it, uint t)
         {
             if (openIdx.ContainsKey(id)) return;
+            if (it.Mouse) RememberRecFrame(it.X, it.Y);
             RecAdd(it, t);
             openIdx[id] = rec.Count - 1; openT[id] = t;
         }
@@ -244,6 +295,7 @@ namespace KeyFlow
 
         void RecScroll(int dir, int x, int y, uint t)
         {
+            RememberRecFrame(x, y);
             if (rec.Count > 0 && hasLast)
             {
                 var last = rec[rec.Count - 1];
@@ -306,6 +358,7 @@ namespace KeyFlow
         {
             var sb = new StringBuilder();
             sb.Append("# 녹화 " + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + (store.RecMouse ? "  (키 + 마우스)" : "  (키만)") + "\n");
+            sb.Append(RecFrameLine(items));
             foreach (var it in items)
             {
                 if (!it.Mouse)

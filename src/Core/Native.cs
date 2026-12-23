@@ -62,6 +62,10 @@ namespace KeyFlow
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
         [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int idx);
         [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint cmd);
+        [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
+        [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT p);
+        [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint flags);
         [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
         [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
         [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint p);
@@ -204,6 +208,14 @@ namespace KeyFlow
                     return true;
             }
             return false;
+        }
+
+        /// 창의 안쪽(제목 줄 · 테두리 뺀 부분)이 화면 어디에 있는지. 최소화됐거나 알 수 없으면 빈 사각형
+        public static Rectangle ClientBounds(IntPtr h)
+        {
+            RECT r; var p = new POINT();
+            if (h == IntPtr.Zero || IsIconic(h) || !GetClientRect(h, out r) || r.R <= 0 || r.B <= 0 || !ClientToScreen(h, ref p)) return Rectangle.Empty;
+            return new Rectangle(p.X, p.Y, r.R, r.B);
         }
 
         public static bool IsCloaked(IntPtr h)

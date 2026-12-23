@@ -130,18 +130,23 @@ namespace KeyFlow
             ed.Select(ci, 0); ed.ScrollToCaret(); ed.Focus();
         }
 
+        /// 문법 + 이미지 파일이 있는지까지 확인. 문제가 있으면 null 과 이유, 줄 번호
+        List<Cmd> ParseChecked(string text, out string err, out int el)
+        {
+            var prog = ScriptParser.Parse(text, store.DefaultHold, out err, out el);
+            if (prog == null) return null;
+            var imgs = new List<Cmd>();
+            ScriptParser.CollectImages(prog, imgs);
+            foreach (var c in imgs)
+                if (!File.Exists(Path.Combine(ImgDir, c.Name))) { err = "이미지 파일이 없어요: " + c.Name + "  ('이미지 캡처' 로 만들기)"; el = c.Line; return null; }
+            return prog;
+        }
+
         void CheckScript()
         {
             parseDirty = false;
             string err; int el;
-            var prog = ScriptParser.Parse(ed.Text, store.DefaultHold, out err, out el);
-            if (prog != null)
-            {
-                var imgs = new List<Cmd>();
-                ScriptParser.CollectImages(prog, imgs);
-                foreach (var c in imgs)
-                    if (!File.Exists(Path.Combine(ImgDir, c.Name))) { err = "이미지 파일이 없어요: " + c.Name + "  ('이미지 캡처' 로 만들기)"; el = c.Line; prog = null; break; }
-            }
+            var prog = ParseChecked(ed.Text, out err, out el);
             errMsg = prog == null ? err : null;
             errLine = prog == null ? el : -1;
             if (gutter.ErrLine != errLine) { gutter.ErrLine = errLine; gutter.Invalidate(); }

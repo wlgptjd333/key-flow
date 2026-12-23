@@ -186,18 +186,28 @@ namespace KeyFlow
         {
             var target = Cur;   // 묻는 동안 매크로 단축키로 다른 매크로가 열려도 물어본 것만 지움
             if (playing && playingMacro == target) { Flash("실행 중인 매크로는 지울 수 없어요", WarnText, 3000); return; }
-            if (MessageBox.Show(this, "'" + target.Name + "' 매크로를 지울까요?", "삭제", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (MessageBox.Show(this, "'" + target.Name + "' 매크로를 지울까요?\n('관리' 창에서 되돌릴 수 있어요)", "삭제", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             if (playing && playingMacro == target) { Flash("실행 중인 매크로는 지울 수 없어요", WarnText, 3000); return; }
             SaveEditorToCur();
             Macro now = Cur;
             int at = store.Macros.IndexOf(target);
             if (at < 0) return;
             store.Macros.RemoveAt(at);
+            RememberDeleted(new List<KeyValuePair<int, Macro>> { new KeyValuePair<int, Macro>(at, target) });
             ApplyHotkeys();
             if (store.Macros.Count == 0) store.Macros.Add(DefaultMacro());
             int idx = store.Macros.IndexOf(now);
             store.Selected = idx >= 0 ? idx : Math.Min(at, store.Macros.Count - 1);
             RefreshMacroCombo(); LoadMacroToUi(); MarkDirty();
+        }
+
+        // 지운 매크로 (한 번에 지운 묶음마다 원래 자리와 함께). 프로그램을 끌 때까지 관리 창에서 되돌릴 수 있음
+        readonly List<List<KeyValuePair<int, Macro>>> deleted = new List<List<KeyValuePair<int, Macro>>>();
+
+        void RememberDeleted(List<KeyValuePair<int, Macro>> batch)
+        {
+            deleted.Add(batch);
+            if (deleted.Count > 20) deleted.RemoveAt(0);
         }
 
         /// 매크로 관리 창: 여러 개 골라서 지우기(Delete → Enter), 되돌리기, 순서·이름 바꾸기
@@ -206,8 +216,8 @@ namespace KeyFlow
             if (recording) { Flash("녹화를 끝낸 다음 열 수 있어요", WarnText, 3000); return; }
             SaveEditorToCur();
             Macro keep = Cur;
-            bool changed = false;
-            var undo = new Stack<List<KeyValuePair<int, Macro>>>();
+            bool changed = false; int removed = 0;
+            Button bUndo = null;
 
             var f = DarkDialog("매크로 관리", 520, 440);
             f.Controls.Add(Lbl("Ctrl/Shift+클릭으로 여러 개 · Delete 지우기 · Ctrl+Z 되돌리기", Muted, fSmall, 16, 10));
@@ -232,6 +242,7 @@ namespace KeyFlow
                     lb.Items.Add((playing && m == playingMacro ? "▶ " : "") + m.Name + (string.IsNullOrEmpty(m.Hotkey) ? "" : "   [" + m.Hotkey + "]"));
                 for (int i = 0; i < store.Macros.Count; i++) if (want.Contains(store.Macros[i])) lb.SetSelected(i, true);
                 lb.EndUpdate();
+                bUndo.Enabled = deleted.Count > 0;
             };
 
             Action del = () =>
@@ -244,21 +255,26 @@ namespace KeyFlow
                     return;
                 }
                 string q = sel.Count == 1 ? "'" + sel[0].Name + "' 매크로를 지울까요?" : sel.Count + "개 매크로를 지울까요?";
-                if (MessageBox.Show(f, q + "\n(이 창에서 Ctrl+Z 로 되돌릴 수 있어요)", "삭제", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                if (MessageBox.Show(f, q + "\n(Ctrl+Z 로 되돌릴 수 있어요)", "삭제", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                 var batch = new List<KeyValuePair<int, Macro>>();
                 foreach (var m in sel) batch.Add(new KeyValuePair<int, Macro>(store.Macros.IndexOf(m), m));
                 batch.Sort((a, b) => a.Key.CompareTo(b.Key));
                 for (int i = batch.Count - 1; i >= 0; i--) store.Macros.RemoveAt(batch[i].Key);
-                undo.Push(batch); changed = true;
+                RememberDeleted(batch); removed += batch.Count; changed = true;
                 int next = Math.Min(batch[0].Key, store.Macros.Count - 1);
                 refill(next >= 0 ? new[] { store.Macros[next] } : new Macro[0]);
             };
             Action restore = () =>
             {
-                if (undo.Count == 0) return;
-                var batch = undo.Pop();
-                foreach (var kv in batch) store.Macros.Insert(Math.Min(kv.Key, store.Macros.Count), kv.Value);
-                changed = true;
+                if (deleted.Count == 0) return;
+                var batch = deleted[deleted.Count - 1]; deleted.RemoveAt(deleted.Count - 1);
+                foreach (var kv in batch)
+                {
+                    // 지운 사이에 같은 단축키를 다른 데 썼으면 단축키만 비움
+                    if (!string.IsNullOrEmpty(kv.Value.Hotkey) && HotkeyOwner(kv.Value.Hotkey, kv.Value) != null) kv.Value.Hotkey = "";
+                    store.Macros.Insert(Math.Min(kv.Key, store.Macros.Count), kv.Value);
+                }
+                removed = Math.Max(0, removed - batch.Count); changed = true;
                 refill(batch.Select(kv => kv.Value));
             };
             Action<int> move = dir =>
@@ -301,7 +317,7 @@ namespace KeyFlow
             var bDown = Btn("▼  아래로", Chip, TextC, bw, 32, fUi); bDown.Location = new Point(S(bx), S(72)); bDown.Click += (s, e) => move(1);
             var bName = Btn("이름 바꾸기  F2", Chip, TextC, bw, 32, fUi); bName.Location = new Point(S(bx), S(120)); bName.Click += (s, e) => rename();
             var bRemove = Btn("지우기  Delete", RedC, Color.White, bw, 32, fUi); bRemove.Location = new Point(S(bx), S(168)); bRemove.Click += (s, e) => del();
-            var bUndo = Btn("되돌리기  Ctrl+Z", Chip, TextC, bw, 32, fUi); bUndo.Location = new Point(S(bx), S(206)); bUndo.Click += (s, e) => restore();
+            bUndo = Btn("되돌리기  Ctrl+Z", Chip, TextC, bw, 32, fUi); bUndo.Location = new Point(S(bx), S(206)); bUndo.Click += (s, e) => restore();
             var bOpen = Btn("열기  Enter", Accent, Color.White, bw, 32, fUi); bOpen.Location = new Point(S(bx), S(346)); bOpen.Click += (s, e) => open();
             var bClose = Btn("닫기", Chip, TextC, bw, 32, fUi); bClose.Location = new Point(S(bx), S(392)); bClose.DialogResult = DialogResult.Cancel;
             f.Controls.AddRange(new Control[] { bUp, bDown, bName, bRemove, bUndo, bOpen, bClose });
@@ -334,7 +350,7 @@ namespace KeyFlow
             int idx = store.Macros.IndexOf(keep);
             store.Selected = idx >= 0 ? idx : 0;
             RefreshMacroCombo(); LoadMacroToUi(); MarkDirty();
-            if (undo.Count > 0) Flash("✓ 매크로 " + undo.Sum(b => b.Count) + "개를 지웠어요", OkText, 3000);
+            if (removed > 0) Flash("✓ 매크로 " + removed + "개를 지웠어요 ('관리' 창에서 되돌릴 수 있어요)", OkText, 3000);
         }
 
         void SetMacroHotkey()
