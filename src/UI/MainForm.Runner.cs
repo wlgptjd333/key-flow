@@ -49,18 +49,27 @@ namespace KeyFlow
             stopEvt.Set();
         }
 
-        void StartPlay(bool fromOurWindow)
+        /// 고른 줄(없으면 지금 줄이나 블록)만 한 번 실행해 보기
+        void RunLines()
+        {
+            if (playing) { StopPlay(); return; }
+            string only = EditOps.OnlySelected(EdState());
+            if (only == null) { Flash("실행할 줄에 커서를 두거나 줄을 골라 주세요", WarnText, 3000); return; }
+            StartPlay(true, only);
+        }
+
+        /// only: 전체 대신 이 스크립트를 한 번만 (줄 번호는 편집기와 같음)
+        void StartPlay(bool fromOurWindow, string only = null)
         {
             if (playing || recording) return;
             SaveEditorToCur();
             CheckScript();
             string err; int el;
-            var prog = ScriptParser.Parse(ed.Text, store.DefaultHold, out err, out el);
-            if (prog == null || errMsg != null)
+            var prog = ParseChecked(only ?? ed.Text, out err, out el);
+            if (prog == null)
             {
-                if (prog == null) { errMsg = err; errLine = el; gutter.ErrLine = el; gutter.Invalidate(); }
-                GoToLine(errLine); System.Media.SystemSounds.Beep.Play();
-                Flash("⚠ " + (errLine + 1) + "번째 줄: " + errMsg, RedText, 5000);
+                GoToLine(el); System.Media.SystemSounds.Beep.Play();
+                Flash("⚠ " + (el + 1) + "번째 줄: " + err, RedText, 5000);
                 return;
             }
             if (prog.Count == 0) { Flash("스크립트가 비어 있어요", WarnText, 3000); return; }
@@ -97,7 +106,7 @@ namespace KeyFlow
             }
 
             playing = true; userStopped = false; finishedOk = false; stopEvt.Reset();
-            playingMacro = Cur; playInfinite = Cur.Infinite; playCount = Math.Max(1, Cur.Count);
+            playingMacro = Cur; playInfinite = only == null && Cur.Infinite; playCount = only == null ? Math.Max(1, Cur.Count) : 1;
             playRep = 1; playLine = -1; playClock = Stopwatch.StartNew(); playDesc = o.Describe(); threadStatus = null;
             runImgDir = ImgDir; runImageTol = store.ImageTol;
             bool inf = playInfinite; int cnt = playCount;
@@ -112,7 +121,7 @@ namespace KeyFlow
         void RunThread(List<Cmd> prog, IOut o, bool countdown, IntPtr fgTarget, bool infinite, int count)
         {
             var heldK = new HashSet<int>(); var heldB = new HashSet<string>();
-            btnHasPos = false; playWaiting = null;
+            btnHasPos = false; playWaiting = null; frame = null;
             Native.timeBeginPeriod(1);
             try
             {
@@ -216,6 +225,38 @@ namespace KeyFlow
             o.Btn(b, false, hasPos, x, y); heldB.Add(b);
         }
 
+        // window 줄: 아래 좌표를 찍을 때의 창 자리. 그 창이 지금 있는 자리로 좌표를 옮김
+        Cmd frame; IntPtr frameWnd; int frameLook;
+
+        void SetFrame(Cmd c)
+        {
+            if (frame == null || frame.Text != c.Text) { frameWnd = IntPtr.Zero; frameLook = Environment.TickCount - 1000; }
+            frame = c;
+        }
+
+        /// 지금 창 자리. 창 기준이 아니거나 창을 못 찾으면 false (적힌 좌표 그대로)
+        bool FrameNow(out Rectangle from, out Rectangle to)
+        {
+            from = to = Rectangle.Empty;
+            if (frame == null) return false;
+            if (frameWnd == IntPtr.Zero || !Native.IsWindow(frameWnd))
+            {
+                frameWnd = IntPtr.Zero;
+                if (Environment.TickCount - frameLook < 1000) return false;   // 창 목록 훑기는 1초에 한 번만
+                frameLook = Environment.TickCount;
+                frameWnd = FindTargetWindow(frame.Text, null);
+            }
+            from = new Rectangle(frame.RX, frame.RY, frame.RW, frame.RH);
+            to = Native.ClientBounds(frameWnd);
+            return !to.IsEmpty;
+        }
+
+        Point At(int x, int y)
+        {
+            Rectangle from, to;
+            return FrameNow(out from, out to) ? WinFrame.Map(from, to, x, y) : new Point(x, y);
+        }
+
         int Exec(List<Cmd> cmds, IOut o, HashSet<int> heldK, HashSet<string> heldB)
         {
             foreach (var c in cmds)
@@ -246,14 +287,18 @@ namespace KeyFlow
                             if (SleepHeld(ms, o, heldK, heldB)) return R_STOP;
                             break;
                         }
+                    case "window": SetFrame(c); break;
                     case "click":
-                        PressBtn(o, c.Btn, c.HasPos, c.A, c.B, heldB);
-                        if (SleepPress(c.C, o, heldK, heldB)) return R_STOP;
-                        o.Btn(c.Btn, true, c.HasPos, c.A, c.B); heldB.Remove(c.Btn);
-                        break;
-                    case "mdown": PressBtn(o, c.Btn, c.HasPos, c.A, c.B, heldB); break;
-                    case "mup": o.Btn(c.Btn, true, c.HasPos, c.A, c.B); heldB.Remove(c.Btn); break;
-                    case "move": o.Move(c.A, c.B); btnHasPos = true; btnX = c.A; btnY = c.B; break;
+                        {
+                            var p = At(c.A, c.B);
+                            PressBtn(o, c.Btn, c.HasPos, p.X, p.Y, heldB);
+                            if (SleepPress(c.C, o, heldK, heldB)) return R_STOP;
+                            o.Btn(c.Btn, true, c.HasPos, p.X, p.Y); heldB.Remove(c.Btn);
+                            break;
+                        }
+                    case "mdown": { var p = At(c.A, c.B); PressBtn(o, c.Btn, c.HasPos, p.X, p.Y, heldB); break; }
+                    case "mup": { var p = At(c.A, c.B); o.Btn(c.Btn, true, c.HasPos, p.X, p.Y); heldB.Remove(c.Btn); break; }
+                    case "move": { var p = At(c.A, c.B); o.Move(p.X, p.Y); btnHasPos = true; btnX = p.X; btnY = p.Y; break; }
                     case "type":
                         {
                             // 한 글자씩 보내면서 매번 정지/일시정지를 확인 (긴 글자가 다른 창으로 새지 않게)
@@ -272,7 +317,7 @@ namespace KeyFlow
                             }
                             break;
                         }
-                    case "scroll": o.Scroll(c.Count, c.HasPos, c.A, c.B); break;
+                    case "scroll": { var p = At(c.A, c.B); o.Scroll(c.Count, c.HasPos, p.X, p.Y); break; }
                     case "break": return R_BREAK;
                     case "stop": return R_END;
                     case "loop":
@@ -347,6 +392,8 @@ namespace KeyFlow
         {
             Pix p = null;
             var region = c.HasRegion ? new Rectangle(c.RX, c.RY, c.RW, c.RH) : Rectangle.Empty;
+            Rectangle from, to;
+            if (c.HasRegion && FrameNow(out from, out to)) region = WinFrame.Map(from, to, region);
             if (o.Window != IntPtr.Zero)
             {
                 p = Vision.CaptureWindow(o.Window);
@@ -399,12 +446,13 @@ namespace KeyFlow
             }
             // color
             int px;
+            var at = At(c.A, c.B);
             Pix p = o.Window != IntPtr.Zero ? Vision.CaptureWindow(o.Window) : null;
-            if (p != null && c.A >= p.OX && c.B >= p.OY && c.A < p.OX + p.W && c.B < p.OY + p.H)
-                px = p.D[(c.B - p.OY) * p.W + (c.A - p.OX)];
-            else if (SystemInformation.VirtualScreen.Contains(c.A, c.B))
+            if (p != null && at.X >= p.OX && at.Y >= p.OY && at.X < p.OX + p.W && at.Y < p.OY + p.H)
+                px = p.D[(at.Y - p.OY) * p.W + (at.X - p.OX)];
+            else if (SystemInformation.VirtualScreen.Contains(at))
             {
-                var one = CaptureScreenWhenReady(new Rectangle(c.A, c.B, 1, 1));
+                var one = CaptureScreenWhenReady(new Rectangle(at.X, at.Y, 1, 1));
                 if (one == null) return false;
                 px = one.D[0];
             }

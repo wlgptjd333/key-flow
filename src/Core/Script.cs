@@ -29,7 +29,7 @@ namespace KeyFlow
         public int Timeout;
         public string Text;
         public bool HasRegion;          // 이미지 검색 영역 (in x1 y1 x2 y2)
-        public int RX, RY, RW, RH;
+        public int RX, RY, RW, RH;      // window 줄에서는 좌표를 찍을 때의 창 자리
     }
 
     static class ScriptParser
@@ -55,6 +55,7 @@ namespace KeyFlow
                 case "break": case "빠져나가기": return "break";
                 case "stop": case "종료": case "끝": return "stop";
                 case "type": case "글자": case "입력": return "type";
+                case "window": case "창": return "window";
                 case "scroll": case "wheel": case "스크롤": case "휠": return "scroll";
             }
             return null;
@@ -335,6 +336,15 @@ namespace KeyFlow
                             }
                             if (tok.Length != k) return Fail("scroll down 3 또는 scroll down 3 800 450 처럼 써요", i, out err, out errLine);
                             c.Count = dir * Math.Min(n, 100);
+                            break;
+                        }
+                    case "window":
+                        {
+                            // 프로그램 이름에는 띄어쓰기가 있을 수 있어서 뒤의 숫자 네 개부터 읽음
+                            int n = tok.Length;
+                            if (n < 6 || !TryCoord(tok[n - 4], out c.RX) || !TryCoord(tok[n - 3], out c.RY) || !TryNum(tok[n - 2], out c.RW) || !TryNum(tok[n - 1], out c.RH) || c.RW == 0 || c.RH == 0)
+                                return Fail("window 프로그램 x y 너비 높이 처럼 써요 (녹화하거나 위치를 찍으면 자동으로 들어가요)", i, out err, out errLine);
+                            c.Text = string.Join(" ", tok, 1, n - 5);
                             break;
                         }
                     case "break":
