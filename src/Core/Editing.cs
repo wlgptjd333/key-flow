@@ -465,7 +465,7 @@ namespace KeyFlow
     static class Highlighter
     {
         static readonly HashSet<string> Words = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        { "image", "img", "이미지", "color", "colour", "색", "in", "영역", "not", "아님", "left", "right", "middle", "왼쪽", "오른쪽", "가운데" };
+        { "image", "img", "이미지", "color", "colour", "색", "in", "영역", "not", "안", "left", "right", "middle", "왼쪽", "오른쪽", "가운데" };
 
         /// 한 줄을 색칠할 조각으로. 아무 색도 없는 부분(키 이름, 괄호)은 빠져요.
         public static List<Span> Line(string line)

@@ -138,6 +138,8 @@ static class T
             Check(!HeldWait.Run(0, ms => false, () => now, () => true, () => { pauses++; return false; }) && pauses == 0, "held wait: zero returns at once");
         }
 
+        Check(Native.IsShellClass("Shell_TrayWnd") && Native.IsShellClass("Progman") && !Native.IsShellClass("ApplicationFrameWindow") && !Native.IsShellClass("Notepad"), "taskbar and desktop are not macro targets");
+
         // 빠뜨리거나 남는 부분은 조용히 무시하지 않고 알려 줌
         Check(ScriptParser.Parse("wait image", 50, out err, out el) == null && err.Contains("이미지 이름"), "wait image without name: " + err);
         Check(ScriptParser.Parse("click image", 50, out err, out el) == null && err.Contains("이미지 이름"), "click image without name: " + err);
@@ -248,6 +250,11 @@ static class T
                 System.IO.File.WriteAllText(older, "{}"); System.IO.File.SetLastWriteTimeUtc(older, DateTime.UtcNow.AddDays(-1));
                 var order = StoreFile.NewestFirst(missing, older, path);
                 Check(order[0] == path && order[1] == older && order[2] == missing, "store: newest file is read first");
+                var big = new Store();
+                big.Macros.Add(new Macro { Name = "긴 녹화", Script = new string('a', 3000000) });
+                StoreFile.Write(path, StoreFile.Serialize(big));
+                var bigBack = StoreFile.Read(path, out e1);
+                Check(bigBack != null && bigBack.Macros[0].Script.Length == 3000000, "store: very long recording saves and loads (" + e1 + ")");
                 string bak = StoreFile.Backup(path);
                 Check(bak != null && System.IO.File.Exists(bak), "store: broken file is backed up");
             }

@@ -72,6 +72,7 @@ namespace KeyFlow
         IntPtr lastOtherFg = IntPtr.Zero;   // 이 프로그램 말고 마지막으로 쓰던 창
         static readonly uint SelfPid = (uint)Process.GetCurrentProcess().Id;
         readonly Random rnd = new Random();
+        volatile string playWaiting;   // 지금 기다리는 이미지 · 색 (상태 표시줄)
         string runImgDir; int runImageTol;
         bool btnHasPos; int btnX, btnY;   // 매크로가 마지막으로 누른 마우스 위치 (일시정지 뒤 같은 곳에서 다시 누르려고)
 
@@ -112,11 +113,12 @@ namespace KeyFlow
             Text = "KeyFlow";
             BackColor = Bg; ForeColor = TextC; Font = fUi;
             ClientSize = new Size(S(960), S(700));
-            MinimumSize = new Size(S(860), S(560));
+            MinimumSize = new Size(S(930), S(560));
             StartPosition = FormStartPosition.CenterScreen;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { Icon = MakeIcon(); }
 
             BuildUi();
+            FitToScreen();
             ApplyEditorKeys();
             RefreshMacroCombo();
             LoadMacroToUi();
@@ -128,6 +130,14 @@ namespace KeyFlow
             timer.Interval = 50;
             timer.Tick += (s, e) => Tick();
             timer.Start();
+        }
+
+        /// 배율이 큰 작은 화면(노트북 150% 등)에서 아래쪽 상태 표시줄이 화면 밖으로 나가지 않게
+        void FitToScreen()
+        {
+            var area = Screen.PrimaryScreen.WorkingArea;
+            MinimumSize = new Size(Math.Min(MinimumSize.Width, area.Width), Math.Min(MinimumSize.Height, area.Height));
+            Size = new Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
         }
 
         // ─────────────────────── UI 도우미 ───────────────────────
@@ -214,7 +224,7 @@ namespace KeyFlow
             // ── 상단 헤더 ──
             var header = new Panel(); header.Dock = DockStyle.Top; header.Height = S(56); header.BackColor = Panel1; header.Width = ClientSize.Width;
             header.Controls.Add(Lbl("KeyFlow", TextC, fTitle, 16, 14));
-            cbMacros = DarkCombo(210); cbMacros.Location = new Point(S(196), S(15));
+            cbMacros = DarkCombo(210); cbMacros.Location = new Point(S(166), S(15));
             cbMacros.SelectedIndexChanged += (s, e) =>
             {
                 if (loading || cbMacros.SelectedIndex < 0) return;
@@ -224,16 +234,16 @@ namespace KeyFlow
             };
             cbMacros.KeyDown += (s, e) => { if (e.KeyCode == Keys.Delete) { e.Handled = true; DeleteMacro(); } };
             header.Controls.Add(cbMacros);
-            var bNew = Btn("+ 새로", Chip, TextC, 62, 28, fUi); bNew.Location = new Point(S(414), S(14));
+            var bNew = Btn("+ 새로", Chip, TextC, 62, 28, fUi); bNew.Location = new Point(S(384), S(14));
             bNew.Click += (s, e) => NewMacro();
-            var bRen = Btn("관리", Chip, TextC, 50, 28, fUi); bRen.Location = new Point(S(480), S(14));
+            var bRen = Btn("관리", Chip, TextC, 50, 28, fUi); bRen.Location = new Point(S(450), S(14));
             bRen.Click += (s, e) => ManageMacros();
             tip.SetToolTip(bRen, "매크로 여러 개를 한 번에 지우거나, 순서·이름을 바꿔요");
-            var bDup = Btn("복제", Chip, TextC, 50, 28, fUi); bDup.Location = new Point(S(534), S(14));
+            var bDup = Btn("복제", Chip, TextC, 50, 28, fUi); bDup.Location = new Point(S(504), S(14));
             bDup.Click += (s, e) => DuplicateMacro();
-            var bDel = Btn("삭제", Chip, TextC, 50, 28, fUi); bDel.Location = new Point(S(588), S(14));
+            var bDel = Btn("삭제", Chip, TextC, 50, 28, fUi); bDel.Location = new Point(S(558), S(14));
             bDel.Click += (s, e) => DeleteMacro();
-            btnMacroHot = Btn("", Chip, TextC, 150, 28, fUi); btnMacroHot.Location = new Point(S(646), S(14));
+            btnMacroHot = Btn("", Chip, TextC, 150, 28, fUi); btnMacroHot.Location = new Point(S(616), S(14));
             tip.SetToolTip(btnMacroHot, "이 매크로만 바로 켜고 끄는 단축키예요. 매크로마다 다르게 정할 수 있어요.");
             btnMacroHot.Click += (s, e) => SetMacroHotkey();
             var bSet = Btn("⚙  설정", Chip, TextC, 100, 28, fUi);
@@ -309,7 +319,7 @@ namespace KeyFlow
             ed.TextChanged += (s, e) =>
             {
                 if (loading || hlBusy) return;
-                Cur.Script = ed.Text; MarkDirty(); parseDirty = true; lastEditTick = Environment.TickCount; gutter.Invalidate();
+                SaveEditorToCur(); MarkDirty(); parseDirty = true; lastEditTick = Environment.TickCount; gutter.Invalidate();
                 hlDirty = true;
                 if (!applying) RecordTyping();
             };
@@ -447,8 +457,10 @@ namespace KeyFlow
 
         void PastePlain()
         {
-            if (!Clipboard.ContainsText()) return;
-            ed.SelectedText = Clipboard.GetText().Replace("\r\n", "\n").Replace("\t", "    ");
+            string t;
+            try { t = Clipboard.ContainsText() ? Clipboard.GetText() : ""; }
+            catch (ExternalException) { Flash("다른 프로그램이 클립보드를 쓰는 중이에요. 다시 붙여넣어 주세요.", WarnText, 3000); return; }
+            if (t.Length > 0) ed.SelectedText = t.Replace("\r\n", "\n").Replace("\t", "    ");
         }
 
         Icon MakeIcon()

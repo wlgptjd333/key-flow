@@ -35,7 +35,7 @@ namespace KeyFlow
 
         void ShowSettings()
         {
-            var f = DarkDialog("설정", 520, 470);
+            var f = DarkDialog("설정", 520, 448);
             f.Controls.Add(Lbl("단축키 — 칸을 누른 다음 원하는 키를 누르세요 (Ctrl/Shift/Alt 조합 가능)", Muted, fSmall, 18, 14));
             Func<string> getPlay = () => store.HotPlay; Func<string> getRec = () => store.HotRec; Func<string> getPos = () => store.HotPos;
             AddHotkeyRow(f, "시작 / 정지", 40, getPlay, v => store.HotPlay = v);
@@ -75,9 +75,7 @@ namespace KeyFlow
             bEdKeys.Click += (s, e) => ShowEditorKeys(f);
             f.Controls.Add(bEdKeys);
 
-            f.Controls.Add(Lbl("어느 프로그램에 보낼지는 메인 화면 '입력 보낼 곳' 에서 골라요 · 매크로별 단축키는 위쪽 '단축키' 버튼", Muted, fSmall, 18, 390));
-
-            var close = Btn("닫기", Accent, Color.White, 100, 34, fUi); close.Location = new Point(S(342), S(418));
+            var close = Btn("닫기", Accent, Color.White, 100, 34, fUi); close.Location = new Point(S(402), S(396));
             close.DialogResult = DialogResult.OK;
             f.Controls.Add(close); f.AcceptButton = close;
             f.FormClosed += (s, e) => CancelCapture();
