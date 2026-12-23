@@ -111,6 +111,20 @@ namespace KeyFlow
             return -1;
         }
 
+        /// 화면의 이 자리에 있는 프로그램 창. 나중에 이름으로 다시 찾을 수 있는 창만 (작업 표시줄 · 대화상자 등은 false)
+        static bool FrameAt(int x, int y, out string proc, out Rectangle bounds)
+        {
+            proc = null; bounds = Rectangle.Empty;
+            IntPtr h = Native.GetAncestor(Native.WindowFromPoint(new Native.POINT { X = x, Y = y }), 2);
+            if (h == IntPtr.Zero || Native.IsShellWindow(h)) return false;
+            uint pid = Native.ProcessOf(h);
+            if (pid == SelfPid) return false;
+            proc = Native.ProcessName(pid);
+            if (string.IsNullOrEmpty(proc) || proc == "ApplicationFrameHost" || proc.IndexOf('#') >= 0 || FindTargetWindow(proc, null) != h) return false;
+            bounds = Native.ClientBounds(h);
+            return bounds.Contains(x, y);
+        }
+
         static string Trunc(string s, int n) { return s.Length <= n ? s : s.Substring(0, n) + "…"; }
 
         static IntPtr FindTargetWindow(string proc, string title)

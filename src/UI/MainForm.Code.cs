@@ -121,6 +121,7 @@ namespace KeyFlow
             switch (id)
             {
                 case "comment": RunEdit(EditOps.ToggleComment); break;
+                case "runLines": RunLines(); break;
                 case "undo": DoUndo(); break;
                 case "redo": DoRedo(); break;
                 case "duplicate": RunEdit(EditOps.DuplicateLines); break;
@@ -442,6 +443,7 @@ namespace KeyFlow
                 m.Items.Add(MenuItem("붙여넣기", "Ctrl+V", PastePlain));
                 m.Items.Add(MenuItem("모두 선택", "Ctrl+A", () => ed.SelectAll()));
                 m.Items.Add(new ToolStripSeparator());
+                m.Items.Add(MenuItem("고른 줄만 한 번 실행", EdKey("runLines"), RunLines));
                 m.Items.Add(MenuItem("줄 잠시 끄기 / 켜기 (주석)", EdKey("comment"), () => RunEdit(EditOps.ToggleComment)));
                 m.Items.Add(MenuItem("줄 복제", EdKey("duplicate"), () => RunEdit(EditOps.DuplicateLines)));
                 m.Items.Add(MenuItem("줄 삭제", EdKey("deleteLine"), () => RunEdit(EditOps.DeleteLines)));
@@ -472,7 +474,7 @@ namespace KeyFlow
         // ─────────────────────── 편집기 단축키 설정 창 ───────────────────────
         void ShowEditorKeys(IWin32Window owner)
         {
-            int n = EditorKeys.All.Length, top = 46, rowH = 36;
+            int n = EditorKeys.All.Length, top = 46, rowH = 34;
             int h = top + n * rowH + 96;
             var f = DarkDialog("편집기 단축키", 470, h);
             f.Controls.Add(Lbl("칸을 누른 다음 새 키를 누르세요  ·  Backspace = 없애기  ·  Esc = 취소", Muted, fSmall, 18, 14));

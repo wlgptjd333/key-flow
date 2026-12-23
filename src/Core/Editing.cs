@@ -158,6 +158,23 @@ namespace KeyFlow
             return p;
         }
 
+        /// '고른 줄만 실행' 용 스크립트: 고른 줄(없으면 지금 줄, 블록을 여는 줄이면 블록 전체)만 남기고 나머지는 빈 줄로.
+        /// 줄 번호가 그대로라 실행 중인 줄 · 오류 줄 표시가 맞음. 위쪽의 window 줄(좌표 기준)은 남겨 둠. 실행할 게 없으면 null
+        public static string OnlySelected(EditState s)
+        {
+            int ls, le; LineRange(s.Text, s.Start, s.End, out ls, out le);
+            var all = Lines(s.Text);
+            int first = CountNl(s.Text, 0, ls), last = CountNl(s.Text, 0, le);
+            if (first == last && OpensBlock(all[first])) last = BlockEnd(all, first, false);
+            bool any = false;
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (i >= first && i <= last) { if (!IsBlank(all[i]) && !IsCommentLine(all[i])) any = true; }
+                else if (i > last || !WinFrame.IsFrameLine(all[i])) all[i] = "";
+            }
+            return any ? string.Join("\n", all) : null;
+        }
+
         // ── 들여쓰기 ──
         /// Tab: 여러 줄을 골랐으면 그 줄들을 한 칸(4칸) 들여쓰고, 아니면 다음 4칸 자리까지 띄어 써요.
         public static EditState IndentOrTab(EditState s)
@@ -559,6 +576,7 @@ namespace KeyFlow
             new EditorAction("nextMacro", "다음 매크로로", "Ctrl+Tab"),
             new EditorAction("prevMacro", "이전 매크로로", "Ctrl+Shift+Tab"),
             new EditorAction("save", "지금 저장", "Ctrl+S"),
+            new EditorAction("runLines", "고른 줄만 한 번 실행", "Ctrl+R"),
         };
 
         public static EditorAction ById(string id)

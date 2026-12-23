@@ -140,6 +140,30 @@ static class T
 
         Check(Native.IsShellClass("Shell_TrayWnd") && Native.IsShellClass("Progman") && !Native.IsShellClass("ApplicationFrameWindow") && !Native.IsShellClass("Notepad"), "taskbar and desktop are not macro targets");
 
+        // 창 기준 좌표
+        {
+            var a = new Rectangle(100, 50, 800, 600);
+            Check(WinFrame.Map(a, new Rectangle(300, 20, 800, 600), 500, 350) == new Point(700, 320), "frame: moved window shifts the point");
+            Check(WinFrame.Map(a, new Rectangle(0, 0, 1600, 1200), 500, 350) == new Point(800, 600), "frame: resized window keeps the relative spot");
+            Check(WinFrame.Map(a, a, 123, 456) == new Point(123, 456), "frame: unmoved window changes nothing");
+            Check(WinFrame.Map(a, new Rectangle(-1920, 0, 800, 600), new Rectangle(100, 50, 40, 30)) == new Rectangle(-1920, 0, 40, 30), "frame: region follows to the left monitor");
+            var w = ScriptParser.Parse(WinFrame.Line("Genshin Impact", new Rectangle(-10, 5, 1280, 720)) + "   # 메모\nclick 1 2", 50, out err, out el);
+            Check(w != null && w[0].Op == "window" && w[0].Text == "Genshin Impact" && w[0].RX == -10 && w[0].RH == 720, "frame: line round-trips with spaces in the name (" + err + ")");
+            Check(ScriptParser.Parse("window Roblox 1 2 3", 50, out err, out el) == null && ScriptParser.Parse("window Roblox 1 2 0 5", 50, out err, out el) == null, "frame: bad line is rejected: " + err);
+            Check(WinFrame.Find("# window A 1 2 3 4\npress E\nwindow B 1 2 3 4").Text == "B" && WinFrame.Find("press E") == null, "frame: commented line is ignored");
+            Check(WinFrame.UsesPositions(ScriptParser.Parse("loop 2 {\nif color 1 2 FF0000 {\n}\n}", 50, out err, out el)) && !WinFrame.UsesPositions(ScriptParser.Parse("click\npress E", 50, out err, out el)), "frame: finds scripts that use positions");
+        }
+
+        // 고른 줄만 실행
+        {
+            string t = "window R 1 2 3 4\npress A\nloop 2 {\n  press B\n}\n# press C\npress D";
+            Func<string, string> at = key => EditOps.OnlySelected(new EditState(t, t.IndexOf(key), 0));
+            Check(at("press A") == "window R 1 2 3 4\npress A\n\n\n\n\n", "run lines: only this line, same line numbers, keeps window");
+            Check(at("loop") == "window R 1 2 3 4\n\nloop 2 {\n  press B\n}\n\n", "run lines: whole block from its first line");
+            Check(at("# press C") == null, "run lines: nothing to run on a comment");
+            Check(EditOps.OnlySelected(new EditState(t, t.IndexOf("press A"), t.IndexOf("  press B") - t.IndexOf("press A"))) == "window R 1 2 3 4\npress A\nloop 2 {\n\n\n\n", "run lines: selection is taken as is");
+        }
+
         // 빠뜨리거나 남는 부분은 조용히 무시하지 않고 알려 줌
         Check(ScriptParser.Parse("wait image", 50, out err, out el) == null && err.Contains("이미지 이름"), "wait image without name: " + err);
         Check(ScriptParser.Parse("click image", 50, out err, out el) == null && err.Contains("이미지 이름"), "click image without name: " + err);
