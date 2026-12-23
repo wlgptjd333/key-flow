@@ -59,6 +59,7 @@ namespace KeyFlow
         [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
         [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
         [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int idx);
         [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint cmd);
         [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
@@ -91,7 +92,8 @@ namespace KeyFlow
         {
             var inp = new INPUT();
             inp.type = 1;
-            ushort scan = (ushort)MapVirtualKey((uint)vk, 0);
+            // 한영 / 한자는 자판마다 스캔코드가 달라 왼쪽 Alt 등으로 읽힐 수 있어서 가상 키로 보냄
+            ushort scan = vk == 0x15 || vk == 0x19 ? (ushort)0 : (ushort)MapVirtualKey((uint)vk, 0);
             uint flags = 0;
             if (scan != 0) flags |= 0x0008;
             if (KeyNames.IsExtended(vk)) flags |= 0x0001;
@@ -181,6 +183,27 @@ namespace KeyFlow
             var sb = new StringBuilder(256);
             GetWindowText(h, sb, 256);
             return sb.ToString();
+        }
+
+        /// 작업 표시줄 · 바탕 화면 · 시작 메뉴처럼 매크로를 쓸 창이 아닌 Windows 자체 창
+        public static bool IsShellWindow(IntPtr h)
+        {
+            var sb = new StringBuilder(256);
+            GetClassName(h, sb, 256);
+            return IsShellClass(sb.ToString());
+        }
+
+        public static bool IsShellClass(string name)
+        {
+            switch (name)
+            {
+                case "Shell_TrayWnd": case "Shell_SecondaryTrayWnd": case "Progman": case "WorkerW":
+                case "TaskListThumbnailWnd": case "MultitaskingViewFrame": case "XamlExplorerHostIslandWindow": case "ForegroundStaging":
+                case "NotifyIconOverflowWindow": case "TopLevelWindowForOverflowXamlIsland": case "TaskSwitcherWnd":
+                case "Windows.UI.Core.CoreWindow":   // 시작 메뉴 · 검색 · 알림 (스토어 앱의 바깥 창은 ApplicationFrameWindow)
+                    return true;
+            }
+            return false;
         }
 
         public static bool IsCloaked(IntPtr h)

@@ -124,7 +124,9 @@ namespace KeyFlow
 
         void MarkDirty() { dirty = true; dirtyTick = Environment.TickCount; }
 
-        void SaveEditorToCur() { if (ed != null) Cur.Script = ed.Text; }
+        /// 편집기에 올라와 있는 매크로에 저장. 목록에서 고른 매크로(Cur)가 그 사이 바뀌었어도 다른 매크로를 덮어쓰지 않음
+        void SaveEditorToCur() { if (ed != null && edMacro != null) edMacro.Script = ed.Text; }
+        Macro edMacro;
 
         // ─────────────────────── 매크로 목록 ───────────────────────
         void RefreshMacroCombo()
@@ -139,6 +141,7 @@ namespace KeyFlow
         void LoadMacroToUi()
         {
             loading = true;
+            edMacro = Cur;
             ed.Text = Cur.Script.Replace("\r\n", "\n");
             ed.SelectAll(); ed.SelectionFont = fCode; ed.Select(0, 0);
             ed.ClearUndo();
@@ -170,13 +173,6 @@ namespace KeyFlow
             RefreshMacroCombo(); LoadMacroToUi(); MarkDirty();
         }
 
-        void RenameMacro()
-        {
-            string name = Prompt("이름 바꾸기", "새 이름", Cur.Name);
-            if (name == null) return;
-            Cur.Name = name; RefreshMacroCombo(); MarkDirty();
-        }
-
         void DuplicateMacro()
         {
             SaveEditorToCur();
@@ -188,18 +184,26 @@ namespace KeyFlow
 
         void DeleteMacro()
         {
-            if (playing && playingMacro == Cur) { Flash("실행 중인 매크로는 지울 수 없어요", WarnText, 3000); return; }
-            if (MessageBox.Show(this, "'" + Cur.Name + "' 매크로를 지울까요?", "삭제", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            store.Macros.RemoveAt(store.Selected);
+            var target = Cur;   // 묻는 동안 매크로 단축키로 다른 매크로가 열려도 물어본 것만 지움
+            if (playing && playingMacro == target) { Flash("실행 중인 매크로는 지울 수 없어요", WarnText, 3000); return; }
+            if (MessageBox.Show(this, "'" + target.Name + "' 매크로를 지울까요?", "삭제", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (playing && playingMacro == target) { Flash("실행 중인 매크로는 지울 수 없어요", WarnText, 3000); return; }
+            SaveEditorToCur();
+            Macro now = Cur;
+            int at = store.Macros.IndexOf(target);
+            if (at < 0) return;
+            store.Macros.RemoveAt(at);
             ApplyHotkeys();
             if (store.Macros.Count == 0) store.Macros.Add(DefaultMacro());
-            store.Selected = Math.Max(0, Math.Min(store.Selected, store.Macros.Count - 1));
+            int idx = store.Macros.IndexOf(now);
+            store.Selected = idx >= 0 ? idx : Math.Min(at, store.Macros.Count - 1);
             RefreshMacroCombo(); LoadMacroToUi(); MarkDirty();
         }
 
         /// 매크로 관리 창: 여러 개 골라서 지우기(Delete → Enter), 되돌리기, 순서·이름 바꾸기
         void ManageMacros()
         {
+            if (recording) { Flash("녹화를 끝낸 다음 열 수 있어요", WarnText, 3000); return; }
             SaveEditorToCur();
             Macro keep = Cur;
             bool changed = false;
@@ -320,7 +324,8 @@ namespace KeyFlow
 
             refill(new[] { keep });
             f.Shown += (s, e) => lb.Focus();
-            f.ShowDialog(this);
+            managing = true;
+            try { f.ShowDialog(this); } finally { managing = false; }
             f.Dispose();
 
             if (store.Macros.Count == 0) { store.Macros.Add(DefaultMacro()); changed = true; }
