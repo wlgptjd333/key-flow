@@ -80,7 +80,7 @@ namespace KeyFlow
             var close = Btn("닫기", Accent, Color.White, 100, 34, fUi); close.Location = new Point(S(342), S(418));
             close.DialogResult = DialogResult.OK;
             f.Controls.Add(close); f.AcceptButton = close;
-            f.FormClosed += (s, e) => { captureCb = null; };
+            f.FormClosed += (s, e) => CancelCapture();
             f.ShowDialog(this);
             f.Dispose();
             UpdateButtons();
@@ -92,6 +92,7 @@ namespace KeyFlow
             var b = Btn(get(), InputC, TextC, 230, 32, fBold); b.Location = new Point(S(210), S(y));
             b.Click += (s, e) =>
             {
+                CancelCapture();
                 b.Text = "키를 누르세요…"; SetBtnColor(b, Accent);
                 BeginCapture(true, "새 단축키를 누르세요 · Esc = 취소", (vk, c, sh, a) =>
                 {

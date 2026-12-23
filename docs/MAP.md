@@ -38,7 +38,7 @@ F6 시작 ─► ScriptParser.Parse (Core/Script) ─► 실행 스레드 (MainF
 | `Core/Keys.cs` | 키 이름 ↔ 가상 키 코드(`KeyNames`), 단축키(`Hotkey`) |
 | `Core/Models.cs` | 저장되는 모양: `Macro`, `Store`(매크로 목록 + 설정) |
 | `Core/StoreFile.cs` | JSON 읽기 · 쓰기. 임시 파일에 쓴 뒤 바꿔치기, 깨진 파일은 `.broken-날짜`로 백업 |
-| `Core/Output.cs` | 입력 보내기: `FgOut`(SendInput) · `BgOut`(창 메시지) |
+| `Core/Output.cs` | 입력 보내기: `FgOut`(SendInput) · `BgOut`(창 메시지). 누른 채 기다리기(`HeldWait`) |
 | `Core/Vision.cs` | 화면 · 창 캡처, 이미지 찾기, 색 비교 |
 | `Core/Native.cs` | Win32 선언 모음 |
 | `UI/MainForm.cs` | 창 배치, 버튼, 메뉴 |

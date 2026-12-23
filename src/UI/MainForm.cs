@@ -73,6 +73,7 @@ namespace KeyFlow
         static readonly uint SelfPid = (uint)Process.GetCurrentProcess().Id;
         readonly Random rnd = new Random();
         string runImgDir; int runImageTol;
+        bool btnHasPos; int btnX, btnY;   // 매크로가 마지막으로 누른 마우스 위치 (일시정지 뒤 같은 곳에서 다시 누르려고)
 
         // 녹화
         bool recording; List<RecItem> rec = new List<RecItem>(); uint lastT; bool hasLast;
@@ -354,6 +355,7 @@ namespace KeyFlow
             tip.SetToolTip(bKey, "누른 다음 넣을 키(조합도 가능)를 누르면 press 줄이 들어가요");
             bKey.Click += (s, e) =>
             {
+                CancelCapture();
                 bKey.Text = "키를 누르세요…";
                 BeginCapture(true, "넣을 키를 누르세요 (Ctrl+C 같은 조합, Ctrl 하나만도 돼요) · Esc = 취소", (vk, c, sh, a) =>
                 {
@@ -369,7 +371,7 @@ namespace KeyFlow
 
             btnPos = SideBtn("", MouseChip, x, 76, w);
             tip.SetToolTip(btnPos, "누른 다음 클릭할 곳에 마우스를 올리고 단축키를 누르면 click x y 가 들어가요");
-            btnPos.Click += (s, e) => { posMode = "click"; captureCb = null; UpdateButtons(); };
+            btnPos.Click += (s, e) => { CancelCapture(); posMode = "click"; UpdateButtons(); };
             var bType = SideBtn("+ 글자 입력", KeyChip, x2, 76, w);
             tip.SetToolTip(bType, "채팅 같은 데 글자를 쳐요 (type 안녕하세요)");
             bType.Click += (s, e) =>
@@ -392,7 +394,7 @@ namespace KeyFlow
             bImg.Click += (s, e) => CaptureImage();
             btnColor = SideBtn("", VisionChip, x2, 188, w);
             tip.SetToolTip(btnColor, "누른 다음 확인할 곳에 마우스를 올리고 단축키를 누르면\n그 위치의 색이 맞을 때만 실행하는 if color 블록이 들어가요");
-            btnColor.Click += (s, e) => { posMode = "color"; captureCb = null; UpdateButtons(); };
+            btnColor.Click += (s, e) => { CancelCapture(); posMode = "color"; UpdateButtons(); };
             var bFolder = SideBtn("이미지 폴더 열기", Chip, x, 226, wf);
             bFolder.Click += (s, e) => { Directory.CreateDirectory(ImgDir); Process.Start("explorer.exe", "\"" + ImgDir + "\""); };
             side.Controls.AddRange(new Control[] { bImg, btnColor, bFolder });
@@ -505,7 +507,7 @@ namespace KeyFlow
             if (kbHook != IntPtr.Zero) Native.UnhookWindowsHookEx(kbHook);
             if (msHook != IntPtr.Zero) Native.UnhookWindowsHookEx(msHook);
             SaveEditorToCur();
-            SaveStore();
+            SaveBeforeExit(e.CloseReason == CloseReason.UserClosing);
             base.OnFormClosing(e);
         }
 

@@ -116,6 +116,28 @@ static class T
             Check(sp.Count == 2 && sp[1] == "Num+", "split Shift+Num+");
         }
 
+        // 멈추기 단축키: 다른 수식키가 눌려 있어도 받음
+        {
+            var f6 = Hotkey.Parse("F6"); var cf6 = Hotkey.Parse("Ctrl+F6");
+            Check(!f6.Matches(0x75, false, true, false) && f6.MatchesWithExtra(0x75, false, true, false), "stop hotkey works while Shift is held");
+            Check(f6.MatchesWithExtra(0x75, false, false, false) && !f6.MatchesWithExtra(0x76, false, true, false), "stop hotkey still needs the right key");
+            Check(!cf6.MatchesWithExtra(0x75, false, true, false) && cf6.MatchesWithExtra(0x75, true, true, false), "stop hotkey still needs its own Ctrl");
+        }
+
+        // 누른 채로 기다리다가 다른 창으로 가면 바로 멈추고, 돌아오면 남은 시간만 이어감 (가짜 시계)
+        {
+            long now = 0, slept = 0; int pauses = 0; long pausedAt = -1; bool away = false;
+            Func<int, bool> sleep = ms => { now += ms; slept += ms; if (slept >= 200 && pauses == 0) away = true; return false; };
+            bool stopped = HeldWait.Run(1000, sleep, () => now, () => away, () => { pauses++; pausedAt = slept; now += 60000; away = false; return false; });
+            Check(!stopped && pauses == 1 && pausedAt <= 250, "held wait: pauses soon after leaving the window (" + pausedAt + "ms)");
+            Check(slept == 1000, "held wait: time away is not counted (" + slept + "ms)");
+            away = true;
+            Check(HeldWait.Run(1000, ms => { now += ms; return false; }, () => now, () => away, () => true), "held wait: stop while paused ends it");
+            Check(HeldWait.Run(1000, ms => true, () => now, () => false, () => false), "held wait: stop while waiting ends it");
+            pauses = 0;
+            Check(!HeldWait.Run(0, ms => false, () => now, () => true, () => { pauses++; return false; }) && pauses == 0, "held wait: zero returns at once");
+        }
+
         // 빠뜨리거나 남는 부분은 조용히 무시하지 않고 알려 줌
         Check(ScriptParser.Parse("wait image", 50, out err, out el) == null && err.Contains("이미지 이름"), "wait image without name: " + err);
         Check(ScriptParser.Parse("click image", 50, out err, out el) == null && err.Contains("이미지 이름"), "click image without name: " + err);
@@ -208,6 +230,24 @@ static class T
                 Check(StoreFile.Read(path, out e1) == null && e1 != null, "store: truncated file is reported as broken");
                 System.IO.File.WriteAllText(path, "");
                 Check(StoreFile.Read(path, out e1) == null && e1 != null, "store: empty file is reported as broken");
+                bool busy;
+                StoreFile.Read(path, out e1, out busy);
+                Check(!busy, "store: broken content is not reported as busy");
+                StoreFile.Write(path, StoreFile.Serialize(st));
+                using (new System.IO.FileStream(path, System.IO.FileMode.Open, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None))
+                {
+                    Check(StoreFile.Read(path, out e1, out busy) == null && busy, "store: locked file is reported as busy, not broken");
+                    bool threw = false;
+                    try { StoreFile.Write(path, "{}"); } catch { threw = true; }
+                    Check(threw, "store: writing a locked file fails instead of pretending");
+                }
+                Check(StoreFile.Read(path, out e1) != null, "store: locked file keeps its content");
+                Check(StoreFile.CanWriteFolder(dir) && System.IO.Directory.GetFiles(dir, "*write-test*").Length == 0, "store: folder write check leaves nothing behind");
+                Check(!StoreFile.CanWriteFolder(System.IO.Path.Combine(dir, "none")), "store: missing folder is not writable");
+                string older = System.IO.Path.Combine(dir, "older.json"), missing = System.IO.Path.Combine(dir, "missing.json");
+                System.IO.File.WriteAllText(older, "{}"); System.IO.File.SetLastWriteTimeUtc(older, DateTime.UtcNow.AddDays(-1));
+                var order = StoreFile.NewestFirst(missing, older, path);
+                Check(order[0] == path && order[1] == older && order[2] == missing, "store: newest file is read first");
                 string bak = StoreFile.Backup(path);
                 Check(bak != null && System.IO.File.Exists(bak), "store: broken file is backed up");
             }

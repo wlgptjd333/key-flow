@@ -42,11 +42,18 @@ namespace KeyFlow
             var candidates = new[] { Path.Combine(exeDir, "KeyFlow.json"), Path.Combine(appData, "KeyFlow.json") };
             store = null; storePath = null;
             string brokenPath = null;
-            foreach (var p in candidates)
+            foreach (var p in StoreFile.NewestFirst(candidates))
             {
-                string err;
-                var s = StoreFile.Read(p, out err);
+                string err; bool busy;
+                var s = StoreFile.Read(p, out err, out busy);
                 if (s != null) { store = s; storePath = p; break; }
+                if (busy)
+                {
+                    // 멀쩡한 매크로 파일을 못 연 것뿐이니, 빈 설정으로 시작해서 덮어쓰지 않고 끝냄
+                    MessageBox.Show("다른 프로그램이 매크로 파일을 쓰고 있어서 열 수 없어요. 잠시 뒤에 다시 켜 주세요.\n매크로는 그대로 있어요.\n\n" + p + "\n\n이유: " + err,
+                        "KeyFlow", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    Environment.Exit(1);
+                }
                 if (err == null || brokenPath != null) continue;   // 파일 없음
                 // 깨진 파일: 빈 설정으로 덮어쓰기 전에 백업해 두고 알려 줌
                 brokenPath = p;
@@ -75,20 +82,44 @@ namespace KeyFlow
             if (store.ImageTol < 0 || store.ImageTol > 255) store.ImageTol = 30;
         }
 
-        void SaveStore()
+        /// 저장했으면 true. 파일이 잠깐 막혀 있으면 false 이고, 몇 초 뒤 자동으로 다시 저장함.
+        bool SaveStore()
         {
-            dirty = false;
             string json = StoreFile.Serialize(store);
-            try { StoreFile.Write(storePath, json); return; }
+            try { StoreFile.Write(storePath, json); dirty = false; return true; }
             catch { }
-            try
+            if (!StoreFile.CanWriteFolder(Path.GetDirectoryName(storePath)))
             {
-                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "KeyFlow");
-                Directory.CreateDirectory(dir);
-                storePath = Path.Combine(dir, "KeyFlow.json");
-                StoreFile.Write(storePath, json);
+                // 폴더에 아예 쓸 수 없음 (Program Files 등) → AppData 에 저장
+                try
+                {
+                    string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "KeyFlow");
+                    Directory.CreateDirectory(dir);
+                    string p = Path.Combine(dir, "KeyFlow.json");
+                    StoreFile.Write(p, json);
+                    storePath = p; dirty = false; return true;
+                }
+                catch { }
             }
-            catch { }
+            dirty = true; dirtyTick = Environment.TickCount + 2300;   // 3초 뒤에 다시
+            Flash("⚠ 저장 파일이 잠겨 있어 아직 저장하지 못했어요. 자동으로 다시 저장할게요.", WarnText, 4000);
+            return false;
+        }
+
+        /// 끌 때: 잠깐 막힌 거면 기다렸다가 저장하고, 그래도 안 되면 알려 줌
+        void SaveBeforeExit(bool canAsk)
+        {
+            while (true)
+            {
+                for (int i = 0; i < 8; i++)
+                {
+                    if (SaveStore()) return;
+                    Thread.Sleep(200);
+                }
+                if (!canAsk) return;
+                if (MessageBox.Show(this, "매크로를 저장하지 못했어요. 다른 프로그램이 파일을 쓰고 있는 것 같아요.\n지금 끄면 마지막에 고친 내용이 사라져요.\n\n" + storePath,
+                    "KeyFlow", MessageBoxButtons.RetryCancel, MessageBoxIcon.Warning) != DialogResult.Retry) return;
+            }
         }
 
         void MarkDirty() { dirty = true; dirtyTick = Environment.TickCount; }
@@ -304,6 +335,7 @@ namespace KeyFlow
         void SetMacroHotkey()
         {
             var target = Cur;
+            CancelCapture();
             btnMacroHot.Text = "키를 누르세요…"; SetBtnColor(btnMacroHot, Accent);
             BeginCapture(true, "'" + target.Name + "' 전용 단축키를 누르세요 · Delete = 없애기 · Esc = 취소", (vk, c, sh, a) =>
             {
