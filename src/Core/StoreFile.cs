@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Web.Script.Serialization;
 
 namespace KeyFlow
@@ -14,11 +17,25 @@ namespace KeyFlow
         /// 파일을 읽어 Store 로. 깨졌거나 비어 있으면 null 과 이유(error). 파일이 없으면 null, error = null.
         public static Store Read(string path, out string error)
         {
-            error = null;
+            bool busy;
+            return Read(path, out error, out busy);
+        }
+
+        /// busy = 내용이 깨진 게 아니라 열 수가 없음 (백신 · 동기화 프로그램이 잡고 있음 등). 새 파일로 덮어쓰면 안 됨.
+        public static Store Read(string path, out string error, out bool busy)
+        {
+            error = null; busy = false;
             if (!File.Exists(path)) return null;
-            string text;
-            try { text = File.ReadAllText(path, Encoding.UTF8); }
-            catch (Exception ex) { error = ex.Message; return null; }
+            string text = null;
+            for (int i = 0; ; i++)
+            {
+                try { text = File.ReadAllText(path, Encoding.UTF8); break; }
+                catch (Exception ex)
+                {
+                    if (i >= 10) { error = ex.Message; busy = true; return null; }
+                    Thread.Sleep(100);   // 잠깐 잡고 있는 경우가 많아서 조금 기다렸다가 다시
+                }
+            }
             if (text.Trim().Length == 0) { error = "파일이 비어 있어요"; return null; }
             try
             {
@@ -30,6 +47,25 @@ namespace KeyFlow
         }
 
         public static string Serialize(Store s) { return new JavaScriptSerializer().Serialize(s); }
+
+        /// 가장 최근에 저장된 파일부터 (없는 파일은 뒤로, 같으면 원래 순서).
+        /// 실행 파일 폴더에 쓸 수 없어서 AppData 에 저장한 적이 있으면 그쪽이 최신임
+        public static List<string> NewestFirst(params string[] paths)
+        {
+            return paths.OrderByDescending(p => File.Exists(p) ? File.GetLastWriteTimeUtc(p) : DateTime.MinValue).ToList();
+        }
+
+        /// 이 폴더에 새 파일을 만들 수 있는지 (저장 실패가 폴더 권한 때문인지, 잠깐 막힌 건지 구분)
+        public static bool CanWriteFolder(string dir)
+        {
+            try
+            {
+                string probe = Path.Combine(dir, "KeyFlow.write-test-" + Guid.NewGuid().ToString("N"));
+                using (new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose)) { }
+                return true;
+            }
+            catch { return false; }
+        }
 
         /// 임시 파일(path.tmp)에 먼저 쓰고 원본과 바꿔치기. 실패하면 예외.
         public static void Write(string path, string json)

@@ -216,6 +216,7 @@ namespace KeyFlow
             if (fg == IntPtr.Zero || fg == Handle) return;
             uint pid; Native.GetWindowThreadProcessId(fg, out pid);
             if (pid == SelfPid) return;
+            CancelCapture();   // 키를 받다가 다른 창으로 감 → 거기서 치는 키를 가로채지 않게
             lastOtherFg = fg;
         }
 

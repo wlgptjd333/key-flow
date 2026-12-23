@@ -25,11 +25,25 @@ namespace KeyFlow
             captureAllowLone = allowLoneModifier; captureLoneMod = -1; Tick();
         }
 
+        /// 키 받기를 그만두고, 눌러 둔 버튼 글자를 원래대로
+        void CancelCapture()
+        {
+            var cb = captureCb;
+            if (cb == null) return;
+            captureCb = null; captureHint = null; captureLoneMod = -1;
+            cb(-1, false, false, false);
+        }
+
         bool captureAllowLone; int captureLoneMod = -1;   // 조합을 기다리는 동안 눌린 수식키 (다른 키 없이 떼면 그 키로 받음)
 
-        bool ModCtrl() { return (Native.GetAsyncKeyState(0x11) & 0x8000) != 0; }
-        bool ModShift() { return (Native.GetAsyncKeyState(0x10) & 0x8000) != 0; }
-        bool ModAlt() { return (Native.GetAsyncKeyState(0x12) & 0x8000) != 0; }
+        // 사람이 직접 누른 수식키만 셈. 매크로가 Shift 를 누르고 있어도 (down Shift) F6 이 Shift+F6 으로 바뀌지 않게
+        bool ModCtrl() { return PhysMod(0x11, 0xA2, 0xA3); }
+        bool ModShift() { return PhysMod(0x10, 0xA0, 0xA1); }
+        bool ModAlt() { return PhysMod(0x12, 0xA4, 0xA5); }
+        bool PhysMod(int vk, int left, int right)
+        {
+            return (phys.Contains(vk) || phys.Contains(left) || phys.Contains(right)) && (Native.GetAsyncKeyState(vk) & 0x8000) != 0;
+        }
 
         IntPtr KbProc(int n, IntPtr w, IntPtr l)
         {
@@ -104,7 +118,18 @@ namespace KeyFlow
                     }
                 }
             }
+            // 멈추기는 Shift 등을 같이 누르고 있어도 되게
+            if (playing && ((hkPlay != null && hkPlay.MatchesWithExtra(vk, c, s, a)) || IsPlayingMacroKey(vk, c, s, a)))
+            { BeginInvoke(new Action(StopPlay)); return true; }
+            if (recording && hkRec != null && hkRec.MatchesWithExtra(vk, c, s, a)) { BeginInvoke(new Action(StopRec)); return true; }
             if (recording) RecKeyDown(vk, t);
+            return false;
+        }
+
+        bool IsPlayingMacroKey(int vk, bool c, bool s, bool a)
+        {
+            foreach (var kv in macroHotkeys)
+                if (kv.Key == playingMacro && kv.Value.MatchesWithExtra(vk, c, s, a)) return true;
             return false;
         }
 
@@ -177,7 +202,7 @@ namespace KeyFlow
         void StartRec()
         {
             if (playing || recording) return;
-            posMode = null; captureCb = null;
+            posMode = null; CancelCapture();
             rec = new List<RecItem>(); hasLast = false; openIdx.Clear(); openT.Clear();
             recording = true;
             if (store.RecMouse)
