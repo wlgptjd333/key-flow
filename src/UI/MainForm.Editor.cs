@@ -208,8 +208,21 @@ namespace KeyFlow
         static string Hex(int rgb) { return (rgb & 0xFFFFFF).ToString("X6"); }
 
         // ─────────────────────── 상태 표시 ───────────────────────
+        Toast toast;
+
+        /// 다른 창(게임)을 쓰는 중이면 화면 위에도 잠깐 보여 줌. KeyFlow 를 보고 있으면 상태 표시줄로 충분함
+        void Notify(string msg, Color c)
+        {
+            if (!store.ShowToast || !IsHandleCreated) return;
+            IntPtr fg = Native.GetForegroundWindow();
+            if (fg == IntPtr.Zero || Native.ProcessOf(fg) == SelfPid) return;
+            if (toast == null) toast = new Toast(fBold, S(14));
+            toast.Say(msg, c, Screen.FromHandle(fg).Bounds, Math.Min(4000, 1200 + msg.Length * 50));
+        }
+
         void Flash(string msg, Color c, int ms)
         {
+            Notify(msg, c);
             tempMsg = msg; tempColor = c; tempUntil = Environment.TickCount + ms;
             Tick();
         }

@@ -60,6 +60,11 @@ namespace KeyFlow
             chk.Font = fUi; chk.AutoSize = true; chk.Location = new Point(S(18), S(266)); chk.FlatStyle = FlatStyle.Flat;
             chk.CheckedChanged += (s, e) => { store.TopMost = chk.Checked; TopMost = chk.Checked; f.TopMost = chk.Checked; MarkDirty(); };
             f.Controls.Add(chk);
+            var chkToast = new CheckBox(); chkToast.Text = "게임 위에 시작 · 정지 알림 표시"; chkToast.Checked = store.ShowToast; chkToast.ForeColor = TextC;
+            chkToast.Font = fUi; chkToast.AutoSize = true; chkToast.Location = new Point(S(210), S(266)); chkToast.FlatStyle = FlatStyle.Flat;
+            chkToast.CheckedChanged += (s, e) => { store.ShowToast = chkToast.Checked; MarkDirty(); };
+            tip.SetToolTip(chkToast, "다른 창을 쓰는 동안 시작 · 정지 · 녹화 · 오류를 화면 위쪽에 잠깐 보여 줘요. 클릭을 막지 않아요.");
+            f.Controls.Add(chkToast);
 
             f.Controls.Add(Lbl("프로그램을 골랐을 때", TextC, fUi, 18, 304));
             var cbMode = DarkCombo(280); cbMode.Location = new Point(S(210), S(299));
