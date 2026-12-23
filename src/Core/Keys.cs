@@ -152,6 +152,13 @@ namespace KeyFlow
         {
             return vk == Vk && c == Ctrl && s == Shift && a == Alt;
         }
+
+        /// 멈출 때 쓰는 느슨한 비교: 다른 Ctrl / Shift / Alt 를 같이 누르고 있어도 됨
+        /// (게임에서 Shift 로 달리는 중에 F6 을 눌러도 멈추게)
+        public bool MatchesWithExtra(int vk, bool c, bool s, bool a)
+        {
+            return vk == Vk && (c || !Ctrl) && (s || !Shift) && (a || !Alt);
+        }
     }
 
 }

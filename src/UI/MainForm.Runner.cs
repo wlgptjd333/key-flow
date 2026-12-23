@@ -108,6 +108,7 @@ namespace KeyFlow
         void RunThread(List<Cmd> prog, IOut o, bool countdown, IntPtr fgTarget, bool infinite, int count)
         {
             var heldK = new HashSet<int>(); var heldB = new HashSet<string>();
+            btnHasPos = false;
             Native.timeBeginPeriod(1);
             try
             {
@@ -187,8 +188,28 @@ namespace KeyFlow
             }
             threadStatus = null;
             foreach (var k in keys) o.Key(k, false);
-            foreach (var b in btns) o.Btn(b, false, false, 0, 0);
+            foreach (var b in btns) o.Btn(b, false, btnHasPos, btnX, btnY);
             return Sleep(100) ? R_STOP : R_OK;   // 창이 다시 활성화된 직후 입력을 놓치지 않게 잠깐 대기
+        }
+
+        /// 누른 채로 기다리기: 도중에 다른 창으로 가면 바로 떼고, 돌아오면 다시 눌러서 남은 시간만큼 이어감. 정지면 true
+        bool SleepHeld(int ms, IOut o, HashSet<int> heldK, HashSet<string> heldB)
+        {
+            if (heldK.Count + heldB.Count == 0) return Sleep(ms);
+            var sw = Stopwatch.StartNew();
+            return HeldWait.Run(ms, Sleep, () => sw.ElapsedMilliseconds, o.Blocked, () => WaitUntilAllowed(o, heldK, heldB) != R_OK);
+        }
+
+        /// press / click 의 누름 시간. 짧은 누름은 끊지 않음 (Alt+Tab 이나 새 창을 여는 클릭이 돌아온 뒤 한 번 더 눌리지 않게)
+        bool SleepPress(int ms, IOut o, HashSet<int> heldK, HashSet<string> heldB)
+        {
+            return ms < 300 ? Sleep(ms) : SleepHeld(ms, o, heldK, heldB);
+        }
+
+        void PressBtn(IOut o, string b, bool hasPos, int x, int y, HashSet<string> heldB)
+        {
+            btnHasPos = hasPos; btnX = x; btnY = y;
+            o.Btn(b, false, hasPos, x, y); heldB.Add(b);
         }
 
         int Exec(List<Cmd> cmds, IOut o, HashSet<int> heldK, HashSet<string> heldB)
@@ -206,7 +227,7 @@ namespace KeyFlow
                 {
                     case "press":
                         foreach (var k in c.Keys) { o.Key(k, false); heldK.Add(k); }
-                        if (Sleep(c.A)) return R_STOP;
+                        if (SleepPress(c.A, o, heldK, heldB)) return R_STOP;
                         for (int i = c.Keys.Length - 1; i >= 0; i--) { o.Key(c.Keys[i], true); heldK.Remove(c.Keys[i]); }
                         break;
                     case "down":
@@ -218,17 +239,17 @@ namespace KeyFlow
                     case "wait":
                         {
                             int ms = c.B > c.A ? rnd.Next(c.A, c.B + 1) : c.A;
-                            if (Sleep(ms)) return R_STOP;
+                            if (SleepHeld(ms, o, heldK, heldB)) return R_STOP;
                             break;
                         }
                     case "click":
-                        o.Btn(c.Btn, false, c.HasPos, c.A, c.B); heldB.Add(c.Btn);
-                        if (Sleep(c.C)) return R_STOP;
+                        PressBtn(o, c.Btn, c.HasPos, c.A, c.B, heldB);
+                        if (SleepPress(c.C, o, heldK, heldB)) return R_STOP;
                         o.Btn(c.Btn, true, c.HasPos, c.A, c.B); heldB.Remove(c.Btn);
                         break;
-                    case "mdown": o.Btn(c.Btn, false, c.HasPos, c.A, c.B); heldB.Add(c.Btn); break;
+                    case "mdown": PressBtn(o, c.Btn, c.HasPos, c.A, c.B, heldB); break;
                     case "mup": o.Btn(c.Btn, true, c.HasPos, c.A, c.B); heldB.Remove(c.Btn); break;
-                    case "move": o.Move(c.A, c.B); break;
+                    case "move": o.Move(c.A, c.B); btnHasPos = true; btnX = c.A; btnY = c.B; break;
                     case "type":
                         {
                             // 한 글자씩 보내면서 매번 정지/일시정지를 확인 (긴 글자가 다른 창으로 새지 않게)
@@ -304,7 +325,7 @@ namespace KeyFlow
                             int x, y;
                             if (FindImage(c, o, out x, out y))
                             {
-                                o.Btn(c.Btn, false, true, x, y); heldB.Add(c.Btn);
+                                PressBtn(o, c.Btn, true, x, y, heldB);
                                 if (Sleep(60)) return R_STOP;
                                 o.Btn(c.Btn, true, true, x, y); heldB.Remove(c.Btn);
                             }
@@ -329,7 +350,27 @@ namespace KeyFlow
             var screen = SystemInformation.VirtualScreen;
             var r = c.HasRegion ? Rectangle.Intersect(screen, region) : screen;
             if (r.Width <= 0 || r.Height <= 0) return null;
-            return Vision.CaptureScreen(r);
+            return CaptureScreenWhenReady(r);
+        }
+
+        /// 잠금 화면이나 관리자 확인 창이 떠 있으면 Windows 가 화면 캡처를 막음 → 매크로를 끝내지 않고 풀릴 때까지 기다림.
+        /// 기다리다 정지하면 null
+        Pix CaptureScreenWhenReady(Rectangle r)
+        {
+            bool waited = false;
+            while (true)
+            {
+                try
+                {
+                    var p = Vision.CaptureScreen(r);
+                    if (waited) threadStatus = null;
+                    return p;
+                }
+                catch (System.ComponentModel.Win32Exception) { }
+                waited = true;
+                threadStatus = "⏸ 일시정지 · 화면을 볼 수 없어요 (잠금 화면 등) — 풀리면 이어서 해요";
+                if (Sleep(500)) return null;
+            }
         }
 
         bool FindImage(Cmd c, IOut o, out int x, out int y)
@@ -354,7 +395,11 @@ namespace KeyFlow
             if (p != null && c.A >= p.OX && c.B >= p.OY && c.A < p.OX + p.W && c.B < p.OY + p.H)
                 px = p.D[(c.B - p.OY) * p.W + (c.A - p.OX)];
             else if (SystemInformation.VirtualScreen.Contains(c.A, c.B))
-                px = Vision.CaptureScreen(new Rectangle(c.A, c.B, 1, 1)).D[0];
+            {
+                var one = CaptureScreenWhenReady(new Rectangle(c.A, c.B, 1, 1));
+                if (one == null) return false;
+                px = one.D[0];
+            }
             else
                 return false;   // 화면 밖 좌표 (모니터 구성이 바뀜 등): 색이 안 맞는 걸로 봄
             return Vision.Near(px, c.Rgb, c.Tol);

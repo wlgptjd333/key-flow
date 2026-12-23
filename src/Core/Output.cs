@@ -24,6 +24,26 @@ namespace KeyFlow
         string Describe();
     }
 
+    static class HeldWait
+    {
+        /// 키나 버튼을 누른 채로 기다리기. 짧게 끊어 기다리면서 다른 창으로 갔는지 확인하고,
+        /// 갔으면 pause 를 부름 (키를 떼고 돌아올 때까지 기다렸다가 다시 누름). 멈춰 있던 시간은 세지 않음.
+        /// sleep / pause 는 정지 요청이 오면 true. 돌려주는 값도 정지 요청이면 true.
+        public static bool Run(int ms, Func<int, bool> sleep, Func<long> clock, Func<bool> blocked, Func<bool> pause)
+        {
+            const int Step = 50;
+            long left = ms;
+            while (true)
+            {
+                long t = clock();
+                if (sleep((int)Math.Max(0, Math.Min(Step, left)))) return true;
+                left -= clock() - t;
+                if (left <= 0) return false;
+                if (blocked() && pause()) return true;
+            }
+        }
+    }
+
     /// 실제 키보드/마우스처럼 입력 (활성 창이 받음).
     /// · 대상 프로그램이 없으면: 지금 켜진 창 어디든 입력 (전체)
     /// · 대상 프로그램이 있으면: 그 프로그램이 활성일 때만 입력하고, 다른 창으로 가면 일시정지

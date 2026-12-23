@@ -132,7 +132,7 @@ namespace KeyFlow
                 case "gotoLine": GoToLinePrompt(); break;
                 case "nextMacro": SwitchMacro(1); break;
                 case "prevMacro": SwitchMacro(-1); break;
-                case "save": SaveEditorToCur(); SaveStore(); Flash("✓ 저장했어요 (고칠 때마다 자동으로도 저장돼요)", OkText, 2500); break;
+                case "save": SaveEditorToCur(); if (SaveStore()) Flash("✓ 저장했어요 (고칠 때마다 자동으로도 저장돼요)", OkText, 2500); break;
             }
         }
 
@@ -490,13 +490,14 @@ namespace KeyFlow
             var close = Btn("닫기", Accent, Color.White, 100, 34, fUi); close.Location = new Point(S(350), S(yb + 40));
             close.DialogResult = DialogResult.OK;
             f.Controls.Add(reset); f.Controls.Add(close); f.AcceptButton = close;
-            f.FormClosed += (s, e) => { captureCb = null; };
+            f.FormClosed += (s, e) => CancelCapture();
             f.ShowDialog(owner);
             f.Dispose();
         }
 
         void CaptureEditorKey(Form f, string id, Button b)
         {
+            CancelCapture();
             b.Text = "키를 누르세요…"; SetBtnColor(b, Accent);
             BeginCapture(true, "새 단축키를 누르세요 · Backspace = 없애기 · Esc = 취소", (vk, c, sh, a) =>
             {
