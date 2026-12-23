@@ -18,11 +18,13 @@ namespace KeyFlow
     partial class MainForm
     {
         // ─────────────────────── 실행 ───────────────────────
+        bool managing;   // 매크로 관리 창이 열려 있음: 목록이 바뀌는 중이라 새로 시작하지 않음 (멈추기는 됨)
+
         void HotkeyPlay()
         {
             if (recording) { Flash("녹화 중이에요. 먼저 " + store.HotRec + " 로 녹화를 끝내세요.", WarnText, 3000); return; }
             if (playing) StopPlay();
-            else StartPlay(Native.GetForegroundWindow() == Handle);
+            else if (!managing) StartPlay(Native.GetForegroundWindow() == Handle);
         }
 
         void MacroHotkey(Macro m)
@@ -30,16 +32,18 @@ namespace KeyFlow
             if (recording) return;
             if (playing)
             {
-                if (playingMacro != m) pendingStart = m;   // 다른 매크로면: 지금 것 멈추고 이걸 시작
                 StopPlay();
+                if (playingMacro != m && !managing) pendingStart = m;   // 다른 매크로면: 지금 것 멈추고 이걸 시작
                 return;
             }
+            if (managing) return;
             SelectMacro(m);
             StartPlay(Native.GetForegroundWindow() == Handle);
         }
 
         void StopPlay()
         {
+            pendingStart = null;   // 다른 매크로로 넘어가는 중에 멈추면 그것도 시작하지 않음
             if (!playing) return;
             userStopped = true;
             stopEvt.Set();
@@ -108,7 +112,7 @@ namespace KeyFlow
         void RunThread(List<Cmd> prog, IOut o, bool countdown, IntPtr fgTarget, bool infinite, int count)
         {
             var heldK = new HashSet<int>(); var heldB = new HashSet<string>();
-            btnHasPos = false;
+            btnHasPos = false; playWaiting = null;
             Native.timeBeginPeriod(1);
             try
             {
@@ -304,7 +308,8 @@ namespace KeyFlow
                     case "waitimg":
                     case "waitcolor":
                         {
-                            var sw = Stopwatch.StartNew();
+                            var sw = Stopwatch.StartNew(); long blind = blindMs;
+                            playWaiting = c.Op == "waitimg" ? c.Name : "색 " + Hex(c.Rgb);
                             while (true)
                             {
                                 if (o.Window == IntPtr.Zero && o.Blocked())
@@ -315,9 +320,10 @@ namespace KeyFlow
                                     sw.Start();
                                 }
                                 if (Check(c, o)) break;
-                                if (c.Timeout > 0 && sw.ElapsedMilliseconds >= c.Timeout) break;
+                                if (c.Timeout > 0 && sw.ElapsedMilliseconds - (blindMs - blind) >= c.Timeout) break;
                                 if (Sleep(120)) return R_STOP;
                             }
+                            playWaiting = null;
                             break;
                         }
                     case "clickimg":
@@ -353,17 +359,19 @@ namespace KeyFlow
             return CaptureScreenWhenReady(r);
         }
 
+        long blindMs;   // 화면을 못 봐서 기다린 시간 (wait image 의 최대 시간에서 뺌)
+
         /// 잠금 화면이나 관리자 확인 창이 떠 있으면 Windows 가 화면 캡처를 막음 → 매크로를 끝내지 않고 풀릴 때까지 기다림.
         /// 기다리다 정지하면 null
         Pix CaptureScreenWhenReady(Rectangle r)
         {
-            bool waited = false;
+            bool waited = false; var sw = Stopwatch.StartNew();
             while (true)
             {
                 try
                 {
                     var p = Vision.CaptureScreen(r);
-                    if (waited) threadStatus = null;
+                    if (waited) { threadStatus = null; blindMs += sw.ElapsedMilliseconds; }
                     return p;
                 }
                 catch (System.ComponentModel.Win32Exception) { }

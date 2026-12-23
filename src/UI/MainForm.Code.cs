@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 
@@ -446,11 +447,19 @@ namespace KeyFlow
                 m.Items.Add(MenuItem("줄 삭제", EdKey("deleteLine"), () => RunEdit(EditOps.DeleteLines)));
                 m.Items.Add(MenuItem("찾기 · 바꾸기", EdKey("replace"), () => OpenFind(true)));
                 m.Items.Add(new ToolStripSeparator());
-                m.Items.Add(MenuItem("스크립트 전체 복사", "", () => { if (ed.TextLength > 0) Clipboard.SetText(ed.Text.Replace("\n", "\r\n")); Flash("스크립트를 복사했어요", OkText, 2500); }));
+                m.Items.Add(MenuItem("스크립트 전체 복사", "", CopyAll));
                 m.Items.Add(MenuItem("편집기 단축키 바꾸기…", "", () => ShowEditorKeys(this)));
                 e.Cancel = false;
             };
             return m;
+        }
+
+        void CopyAll()
+        {
+            if (ed.TextLength == 0) return;
+            try { Clipboard.SetText(ed.Text.Replace("\n", "\r\n")); }
+            catch (ExternalException) { Flash("다른 프로그램이 클립보드를 쓰는 중이에요. 다시 해 주세요.", WarnText, 3000); return; }
+            Flash("스크립트를 복사했어요", OkText, 2500);
         }
 
         ToolStripMenuItem MenuItem(string text, string keys, Action act)

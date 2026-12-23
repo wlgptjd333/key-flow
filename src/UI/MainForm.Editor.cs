@@ -217,6 +217,7 @@ namespace KeyFlow
             uint pid; Native.GetWindowThreadProcessId(fg, out pid);
             if (pid == SelfPid) return;
             CancelCapture();   // 키를 받다가 다른 창으로 감 → 거기서 치는 키를 가로채지 않게
+            if (Native.IsShellWindow(fg)) return;   // 작업 표시줄을 눌러 KeyFlow 로 왔을 때 작업 표시줄에 입력하지 않게
             lastOtherFg = fg;
         }
 
@@ -245,7 +246,7 @@ namespace KeyFlow
                 {
                     string rep = playInfinite ? playRep + "번째 (무한 반복)" : playRep + " / " + playCount + "번";
                     string elapsed = playClock == null ? "" : " · " + FormatElapsed(playClock.Elapsed);
-                    SetStatus("▶ '" + playingMacro.Name + "' 실행 중" + elapsed + " · " + rep + " · " + (playLine + 1) + "번째 줄 · " + playDesc + " · " + store.HotPlay + " 로 정지", OkText);
+                    SetStatus("▶ '" + playingMacro.Name + "' 실행 중" + elapsed + " · " + rep + " · " + (playLine + 1) + "번째 줄 · " + (playWaiting != null ? playWaiting + " 기다리는 중" : playDesc) + " · " + store.HotPlay + " 로 정지", OkText);
                 }
             }
             else if (recording)

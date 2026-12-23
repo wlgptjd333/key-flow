@@ -196,7 +196,7 @@ namespace KeyFlow
         void HotkeyRec()
         {
             if (playing) { Flash("실행 중에는 녹화할 수 없어요. 먼저 " + store.HotPlay + " 로 멈추세요.", WarnText, 3000); return; }
-            if (recording) StopRec(); else StartRec();
+            if (recording) StopRec(); else if (!managing) StartRec();
         }
 
         void StartRec()

@@ -39,14 +39,17 @@ namespace KeyFlow
             if (text.Trim().Length == 0) { error = "파일이 비어 있어요"; return null; }
             try
             {
-                var s = new JavaScriptSerializer().Deserialize<Store>(text);
+                var s = Json().Deserialize<Store>(text);
                 if (s == null) { error = "내용을 읽을 수 없어요"; return null; }
                 return s;
             }
             catch (Exception ex) { error = ex.Message; return null; }
         }
 
-        public static string Serialize(Store s) { return new JavaScriptSerializer().Serialize(s); }
+        /// 기본 한도(약 200만 글자)를 넘는 긴 녹화도 저장하고 읽을 수 있게
+        static JavaScriptSerializer Json() { return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }; }
+
+        public static string Serialize(Store s) { return Json().Serialize(s); }
 
         /// 가장 최근에 저장된 파일부터 (없는 파일은 뒤로, 같으면 원래 순서).
         /// 실행 파일 폴더에 쓸 수 없어서 AppData 에 저장한 적이 있으면 그쪽이 최신임
