@@ -447,6 +447,7 @@ namespace KeyFlow
                 m.Items.Add(MenuItem("줄 잠시 끄기 / 켜기 (주석)", EdKey("comment"), () => RunEdit(EditOps.ToggleComment)));
                 m.Items.Add(MenuItem("줄 복제", EdKey("duplicate"), () => RunEdit(EditOps.DuplicateLines)));
                 m.Items.Add(MenuItem("줄 삭제", EdKey("deleteLine"), () => RunEdit(EditOps.DeleteLines)));
+                m.Items.Add(MenuItem("대기 시간 빠르게 · 느리게…", "", ScaleWaitsPrompt));
                 m.Items.Add(MenuItem("찾기 · 바꾸기", EdKey("replace"), () => OpenFind(true)));
                 m.Items.Add(new ToolStripSeparator());
                 m.Items.Add(MenuItem("스크립트 전체 복사", "", CopyAll));
@@ -454,6 +455,17 @@ namespace KeyFlow
                 e.Cancel = false;
             };
             return m;
+        }
+
+        void ScaleWaitsPrompt()
+        {
+            string s = Prompt("대기 시간 바꾸기", (ed.SelectionLength > 0 ? "고른 줄의" : "전체") + " 대기 시간을 몇 %로?  (50 = 절반, 200 = 두 배)", "50");
+            if (s == null) return;
+            int pct, n = 0;
+            if (!int.TryParse(s.TrimEnd('%', ' '), out pct) || pct < 1 || pct > 10000) { Flash("1 ~ 10000 사이의 숫자로 써 주세요", WarnText, 3000); return; }
+            RunEdit(st => EditOps.ScaleWaits(st, pct, out n));
+            if (n == 0) Flash("바꿀 대기 시간이 없어요", WarnText, 3000);
+            else Flash("✓ wait " + n + "줄을 " + pct + "% 로 바꿨어요 (" + DisplayKey(EdKey("undo")) + " 로 되돌리기)", OkText, 4000);
         }
 
         void CopyAll()

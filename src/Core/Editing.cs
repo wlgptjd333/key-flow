@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace KeyFlow
 {
@@ -173,6 +174,42 @@ namespace KeyFlow
                 else if (i > last || !WinFrame.IsFrameLine(all[i])) all[i] = "";
             }
             return any ? string.Join("\n", all) : null;
+        }
+
+        /// wait 의 시간(랜덤 대기는 둘 다)을 percent % 로. 줄을 골랐으면 그 줄들만, 아니면 전체.
+        /// 이미지 · 색 기다리기의 최대 시간과 꺼진 줄(주석)은 그대로. 바뀐 게 없으면 null
+        public static EditState ScaleWaits(EditState s, int percent, out int count)
+        {
+            count = 0;
+            var all = Lines(s.Text); int first = 0, last = all.Count - 1;
+            if (s.Length > 0)
+            {
+                int ls, le; LineRange(s.Text, s.Start, s.End, out ls, out le);
+                first = CountNl(s.Text, 0, ls); last = CountNl(s.Text, 0, le);
+            }
+            for (int i = first; i <= last; i++)
+            {
+                var m = WaitLine.Match(all[i]);
+                if (!m.Success || ScriptParser.Canon(m.Groups[2].Value) != "wait") continue;
+                string a = Scale(m.Groups[4].Value, percent), b = m.Groups[6].Success ? Scale(m.Groups[6].Value, percent) : "";
+                string nl = m.Groups[1].Value + m.Groups[2].Value + m.Groups[3].Value + a + m.Groups[5].Value + b + m.Groups[7].Value;
+                if (nl == all[i]) continue;
+                all[i] = nl; count++;
+            }
+            if (count == 0) return null;
+            string nt = string.Join("\n", all);
+            if (s.Length == 0) return new EditState(nt, Math.Min(s.Start, nt.Length), 0);
+            int start = LineOffset(nt, first);
+            return new EditState(nt, start, LineEndAt(nt, LineOffset(nt, last)) - start);
+        }
+
+        static readonly Regex WaitLine = new Regex(@"^(\s*)(\S+)(\s+)(\d+)(?:(\s+)(\d+))?(\s*(?:(?:#|//).*)?)$");
+
+        static string Scale(string ms, int percent)
+        {
+            long v;
+            if (!long.TryParse(ms, out v) || v == 0) return ms;
+            return Math.Min(int.MaxValue, Math.Max(1, (long)Math.Round(v * percent / 100.0))).ToString();
         }
 
         // ── 들여쓰기 ──
