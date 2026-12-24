@@ -142,7 +142,8 @@ namespace KeyFlow
             if (frame != null)
             {
                 // 이미 창 기준으로 쓰는 스크립트: 창이 그 뒤로 옮겨졌으면 처음 찍을 때의 좌표로 바꿔서 적음
-                var now = Native.ClientBounds(FindTargetWindow(frame.Text, null));
+                string at; Rectangle now;
+                if (!FrameAt(x, y, out at, out now) || !string.Equals(at, frame.Text, StringComparison.OrdinalIgnoreCase)) now = Native.ClientBounds(FindTargetWindow(frame.Text, null));
                 if (!now.IsEmpty) { var p = WinFrame.Map(now, new Rectangle(frame.RX, frame.RY, frame.RW, frame.RH), x, y); x = p.X; y = p.Y; }
             }
             else
@@ -243,6 +244,7 @@ namespace KeyFlow
                 msHook = Native.SetWindowsHookEx(14, msProc, Native.GetModuleHandle(null), 0);
             }
             UpdateButtons(); Tick();
+            Notify("● 녹화 시작 · " + store.HotRec + " 로 끝내기", RedText);
         }
 
         static int ElapsedMs(uint now, uint prev) { int d = unchecked((int)(now - prev)); return d < 0 ? 0 : d; }

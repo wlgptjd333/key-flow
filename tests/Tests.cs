@@ -164,6 +164,17 @@ static class T
             Check(EditOps.OnlySelected(new EditState(t, t.IndexOf("press A"), t.IndexOf("  press B") - t.IndexOf("press A"))) == "window R 1 2 3 4\npress A\nloop 2 {\n\n\n\n", "run lines: selection is taken as is");
         }
 
+        // 대기 시간 한꺼번에 바꾸기
+        {
+            int n; string t = "press E 300\nwait 100   # 메모\n  wait 100 301\n# wait 100\nwait image a.png 5000\ntype wait 100\n대기 1\nwait 0";
+            var r = EditOps.ScaleWaits(new EditState(t, 3, 0), 50, out n);
+            Check(n == 2 && r.Text == "press E 300\nwait 50   # 메모\n  wait 50 150\n# wait 100\nwait image a.png 5000\ntype wait 100\n대기 1\nwait 0", "scale waits: only wait times change (" + n + ")");
+            r = EditOps.ScaleWaits(new EditState("wait 100\nwait 100\nwait 100", 9, 8), 200, out n);
+            Check(n == 1 && r.Text == "wait 100\nwait 200\nwait 100" && r.Start == 9 && r.Length == 8, "scale waits: selection only");
+            Check(EditOps.ScaleWaits(new EditState("press E", 0, 0), 50, out n) == null && n == 0, "scale waits: nothing to change");
+        }
+        Check(new Store().ShowToast, "toast is on by default");
+
         // 빠뜨리거나 남는 부분은 조용히 무시하지 않고 알려 줌
         Check(ScriptParser.Parse("wait image", 50, out err, out el) == null && err.Contains("이미지 이름"), "wait image without name: " + err);
         Check(ScriptParser.Parse("click image", 50, out err, out el) == null && err.Contains("이미지 이름"), "click image without name: " + err);

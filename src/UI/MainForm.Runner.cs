@@ -114,6 +114,7 @@ namespace KeyFlow
             playThread.IsBackground = true;
             playThread.Start();
             UpdateButtons(); Tick();
+            Notify("▶ " + (only == null ? playingMacro.Name : "고른 줄 실행") + " · " + store.HotPlay + " 로 정지", OkText);
         }
 
         bool Sleep(int ms) { return stopEvt.WaitOne(Math.Max(0, ms)); }
@@ -121,7 +122,7 @@ namespace KeyFlow
         void RunThread(List<Cmd> prog, IOut o, bool countdown, IntPtr fgTarget, bool infinite, int count)
         {
             var heldK = new HashSet<int>(); var heldB = new HashSet<string>();
-            btnHasPos = false; playWaiting = null; frame = null;
+            btnHasPos = false; playWaiting = null; frame = null; bgTarget = o.Window;
             Native.timeBeginPeriod(1);
             try
             {
@@ -226,11 +227,11 @@ namespace KeyFlow
         }
 
         // window 줄: 아래 좌표를 찍을 때의 창 자리. 그 창이 지금 있는 자리로 좌표를 옮김
-        Cmd frame; IntPtr frameWnd; int frameLook;
+        Cmd frame; IntPtr frameWnd, frameFg; int frameLook;
 
         void SetFrame(Cmd c)
         {
-            if (frame == null || frame.Text != c.Text) { frameWnd = IntPtr.Zero; frameLook = Environment.TickCount - 1000; }
+            if (frame == null || frame.Text != c.Text) { frameWnd = frameFg = IntPtr.Zero; frameLook = Environment.TickCount - 1000; }
             frame = c;
         }
 
@@ -239,6 +240,10 @@ namespace KeyFlow
         {
             from = to = Rectangle.Empty;
             if (frame == null) return false;
+            // 같은 게임을 여러 개 켜 뒀으면 지금 쓰는 창을 기준으로
+            IntPtr fg = Native.GetForegroundWindow();
+            if (bgTarget != IntPtr.Zero) { if (IsFrameWindow(bgTarget)) frameWnd = bgTarget; }
+            else if (fg != frameFg) { frameFg = fg; if (IsFrameWindow(fg)) frameWnd = fg; }
             if (frameWnd == IntPtr.Zero || !Native.IsWindow(frameWnd))
             {
                 frameWnd = IntPtr.Zero;
@@ -249,6 +254,14 @@ namespace KeyFlow
             from = new Rectangle(frame.RX, frame.RY, frame.RW, frame.RH);
             to = Native.ClientBounds(frameWnd);
             return !to.IsEmpty;
+        }
+
+        IntPtr bgTarget;   // 백그라운드로 보내는 창 (아니면 0)
+
+        bool IsFrameWindow(IntPtr h)
+        {
+            if (h == IntPtr.Zero || h == frameWnd) return h != IntPtr.Zero;
+            return Native.GetWindow(h, 4) == IntPtr.Zero && string.Equals(Native.ProcessName(Native.ProcessOf(h)), frame.Text, StringComparison.OrdinalIgnoreCase);
         }
 
         Point At(int x, int y)

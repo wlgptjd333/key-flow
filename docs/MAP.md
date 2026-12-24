@@ -50,6 +50,7 @@ F6 시작 ─► ScriptParser.Parse (Core/Script) ─► 실행 스레드 (MainF
 | `UI/MainForm.Storage.cs` | 불러오기 · 저장, 매크로 관리 창(여러 개 삭제, Ctrl+Z, 순서 · 이름) |
 | `UI/MainForm.Settings.cs` | 설정 창 |
 | `UI/MainForm.Targets.cs` | 입력 보낼 곳(전체 / 프로그램 선택), 다른 창이면 자동 일시정지 |
+| `UI/Toast.cs` | 다른 창을 쓰는 동안 화면 위에 잠깐 뜨는 알림 (`Notify`, `Flash`) |
 | `UI/SnipForm.cs` | 화면 일부 드래그해서 이미지 저장 |
 | `UI/Gutter.cs`, `UI/UiModels.cs` | 편집기 줄 번호, 목록 항목 모델 |
 
