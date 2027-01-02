@@ -133,6 +133,14 @@ namespace KeyFlow
             return s;
         }
 
+        /// 파일 이름에 못 쓰는 글자가 있으면 안내, 없으면 null.
+        /// 그대로 두면 Path 함수가 예외를 던져서, 글자를 치는 도중에 오류 창이 뜸 (예: wait image "버튼.png")
+        static string BadImgName(string s)
+        {
+            int k = s.IndexOfAny(new[] { '"', '<', '>', '|', '*', '?' });
+            return k < 0 ? null : "이미지 이름에 쓸 수 없는 글자가 있어요: " + s[k] + "  (따옴표 없이 wait image 버튼.png 처럼 써요)";
+        }
+
         static List<Cmd> Fail(string msg, int line, out string err, out int errLine)
         {
             err = msg; errLine = line; return null;
@@ -252,6 +260,8 @@ namespace KeyFlow
                             if (tok.Length == 2 && IsImageWord(tok[1])) return Fail("이미지 이름을 써요 (예: wait image 버튼.png)", i, out err, out errLine);
                             if (tok.Length >= 3 && IsImageWord(tok[1]))
                             {
+                                string bad = BadImgName(tok[2]);
+                                if (bad != null) return Fail(bad, i, out err, out errLine);
                                 c.Op = "waitimg"; c.Name = ImgName(tok[2]);
                                 string oe = ParseImageOptions(tok, 3, c, true, false);
                                 if (oe != null) return Fail(oe, i, out err, out errLine);
@@ -288,6 +298,8 @@ namespace KeyFlow
                             if (op != "mdown" && op != "mup" && tok.Length > k + 1 && IsImageWord(tok[k]))
                             {
                                 if (op == "rclick") c.Btn = "right";
+                                string bad = BadImgName(tok[k + 1]);
+                                if (bad != null) return Fail(bad, i, out err, out errLine);
                                 c.Op = "clickimg"; c.Name = ImgName(tok[k + 1]);
                                 string oe = ParseImageOptions(tok, k + 2, c, false, true);
                                 if (oe != null) return Fail(oe, i, out err, out errLine);
@@ -369,6 +381,8 @@ namespace KeyFlow
                             if (tok.Length > k && (tok[k].Equals("not", StringComparison.OrdinalIgnoreCase) || tok[k] == "안")) { c.Not = true; k++; }
                             if (tok.Length > k + 1 && IsImageWord(tok[k]))
                             {
+                                string bad = BadImgName(tok[k + 1]);
+                                if (bad != null) return Fail(bad, i, out err, out errLine);
                                 c.Cond = "image"; c.Name = ImgName(tok[k + 1]);
                                 string oe = ParseImageOptions(tok, k + 2, c, false, false);
                                 if (oe != null) return Fail(oe, i, out err, out errLine);
