@@ -93,7 +93,7 @@ loop 0 {
 | `… in x1 y1 x2 y2` | 이미지 명령 뒤에 붙이면 그 영역에서만 찾음 (더 빠름) |
 | `# 메모` | 주석 |
 
-키 이름: `A`~`Z`, `0`~`9`, `F1`~`F24`, `Space`, `Enter`, `Tab`, `Esc`, `Shift`, `Ctrl`, `Alt`, `Up`/`Down`/`Left`/`Right`, `Num0`~`Num9` 등.
+키 이름: `A`\~`Z`, `0`\~`9`, `F1`\~`F24`, `Space`, `Enter`, `Tab`, `Esc`, `Shift`, `Ctrl`, `Alt`, `Up`/`Down`/`Left`/`Right`, `Num0`\~`Num9` 등.
 문법 오류가 있으면 해당 줄 번호가 빨갛게 표시되고, 상태 표시줄에 이유가 나온다.
 
 ## 입력 보낼 곳
