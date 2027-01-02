@@ -148,7 +148,8 @@ namespace KeyFlow
             RestoreEditorState();
             tbCount.Text = Cur.Count.ToString();
             loading = false;
-            errLine = -1; errMsg = null; parseDirty = true; lastEditTick = 0;
+            errLine = -1; errMsg = null; parseDirty = true;
+            lastEditTick = Environment.TickCount - 1000;   // 바로 검사. 0 으로 두면 PC 를 25일 넘게 켜 뒀을 때(TickCount 가 음수) 검사하지 않음
             UpdateButtons();
             gutter.Invalidate();
         }

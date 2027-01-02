@@ -176,6 +176,12 @@ static class T
         Check(new Store().ShowToast, "toast is on by default");
 
         // 빠뜨리거나 남는 부분은 조용히 무시하지 않고 알려 줌
+        foreach (var bad in new[] { "wait image \"버튼.png\"", "click image 버튼|2.png", "if image <버튼> {\n}" })
+        {
+            List<Cmd> parsed = null; string thrown = null;
+            try { parsed = ScriptParser.Parse(bad, 50, out err, out el); } catch (Exception ex) { thrown = ex.GetType().Name; }
+            Check(thrown == null && parsed == null && el == 0 && err.Contains("쓸 수 없는 글자"), "image name with a character files can't have: " + (thrown ?? err));
+        }
         Check(ScriptParser.Parse("wait image", 50, out err, out el) == null && err.Contains("이미지 이름"), "wait image without name: " + err);
         Check(ScriptParser.Parse("click image", 50, out err, out el) == null && err.Contains("이미지 이름"), "click image without name: " + err);
         Check(ScriptParser.Parse("if image {\n}", 50, out err, out el) == null && err.Contains("이미지 이름"), "if image without name: " + err);
